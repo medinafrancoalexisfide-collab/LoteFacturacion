@@ -1,6 +1,6 @@
 # Traer de Don Gestión todos los clientes y ventas del mes, sin faltantes
 
-Hito: **diseñado** (espera aprobación de la persona)
+Hito: **verificado** (los 8 criterios con evidencia; *integrado* lo marca la persona)
 
 Pendiente: [PENDIENTES.md](../../PENDIENTES.md) → "Traer de Don Gestión todos los clientes y ventas del mes, sin faltantes".
 
@@ -31,9 +31,12 @@ Pruebas automáticas, con respuestas de Don Gestión armadas a mano (datos inven
 6. Más de un tope de páginas (por ejemplo, 200) → se corta con un error en lugar de quedar en un bucle.
 7. Todo pedido lleva `User-Agent: FacturacionLote/<versión>`, sin datos del cliente.
 
-Por el camino real (lo hace la persona, en su PC, sólo lectura):
+Por el camino real (lo hace la persona, en su PC, sólo lectura contra la API; no tiene acceso a la web de Don Gestión).
+Criterio ajustado con la persona el 2026-12-04:
 
-8. "Cargar clientes y ventas" contra Don Gestión: el resumen del registro muestra la misma cantidad de clientes y de ventas finales que la web de Don Gestión para ese mes, y la carga no da 403.
+8a. "Cargar clientes y ventas" con la rama nueva funciona contra la API real: sin errores ni 403.
+8b. Las cantidades del resumen ("Clientes en Don Gestión" y "Ventas finales") son iguales con `main` y con la rama nueva.
+8c. Si con `main` los clientes daban exactamente 500, la rama nueva tiene que mostrar más (el bug ya afectaba). Si dan menos, hoy no afecta.
 
 ## Toca
 
@@ -56,7 +59,14 @@ Por el camino real (lo hace la persona, en su PC, sólo lectura):
 
 - Línea de base (2026-12-04, `a6d0981`): compila sin advertencias; `dotnet test` 103/103.
 - El problema está en el código: `DonGestionClient.cs:109` y `:117` usan `per_page=-1` y deserializan una sola respuesta; no se manda `User-Agent`.
+- Diseño aprobado por la persona el 2026-12-04.
+- **Pruebas primero** (`DonGestionPaginacionTests`, 7 pruebas, una por criterio). Contra el código anterior: 6 fallan y la del criterio 3 pasa (es el comportamiento de hoy). El criterio 1 da `Expected: 503, Actual: 500`: el bug queda demostrado.
+- **Después del cambio**: `dotnet build` sin advertencias; `dotnet test` **110/110** (103 anteriores + 7 nuevas).
+- Criterio 8a (2026-12-04, rama nueva, API real, período noviembre 2026): la carga terminó sin errores ni 403; todas las ventas finales quedaron asociadas a un cliente. **Cumplido.**
+- Criterio 8c: clientes y ventas por debajo de 500, una sola página. Hoy el bug no afectaba. **Cumplido.**
+- Criterio 8b (2026-12-04): la misma carga con `main` dio las mismas cantidades de clientes y de ventas finales que la rama nueva, con el mismo resumen de facturas propuestas y control de IVA. **Cumplido.**
+- CI del PR #11: build-test y gitleaks en verde.
 
 ## Próximo paso
 
-Con la aprobación: escribir primero las pruebas de los criterios 1 a 7 (tienen que fallar), después el cambio, y correr `dotnet test` completo.
+La persona revisa y mergea el PR #11; con eso marca *integrado*.
