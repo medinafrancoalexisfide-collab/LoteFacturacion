@@ -126,9 +126,20 @@ public sealed class LineaVentaDg
     public decimal? UnitPriceIncTax { get; set; }
 }
 
-/// <summary>La API envuelve las listas así: { "data": [ ... ] }</summary>
+/// <summary>La API envuelve las listas así: { "data": [ ... ], "links": { "next": "..." } }.
+/// Cada respuesta trae como máximo 500 registros; "next" es la página siguiente (null en la última).</summary>
 public sealed class RespuestaLista<T>
 {
     [JsonPropertyName("data")]
     public List<T>? Data { get; set; }
+
+    [JsonPropertyName("links")]
+    public EnlacesPagina? Links { get; set; }
+}
+
+/// <summary>Enlaces de paginación de la API.</summary>
+public sealed class EnlacesPagina
+{
+    [JsonPropertyName("next")]
+    public string? Next { get; set; }
 }

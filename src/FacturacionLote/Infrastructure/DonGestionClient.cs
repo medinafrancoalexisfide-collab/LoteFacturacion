@@ -10,14 +10,32 @@ namespace FacturacionLote.Infrastructure;
 public sealed class DonGestionClient
 {
     // static: un único HttpClient para todo el programa (crear uno por llamada agota conexiones)
-    private static readonly HttpClient Http = new() { Timeout = TimeSpan.FromSeconds(60) };
+    private static readonly HttpClient HttpCompartido = new() { Timeout = TimeSpan.FromSeconds(60) };
     private static readonly JsonSerializerOptions Json = new() { PropertyNameCaseInsensitive = true };
 
+    // Cloudflare (delante de Don Gestión) rechaza con 403 los pedidos sin un User-Agent propio.
+    // Solo lleva el nombre y la versión del programa: ningún dato del cliente.
+    private static readonly string UserAgent =
+        $"FacturacionLote/{typeof(DonGestionClient).Assembly.GetName().Version?.ToString(3) ?? "0.0.0"}";
+
+    // La API devuelve como máximo 500 registros por página (per_page=-1 NO trae todo).
+    private const int PorPagina = 500;
+    // Tope de seguridad: 200 páginas = 100.000 registros, muy por encima de lo esperable.
+    private const int MaxPaginas = 200;
+
     private readonly AppSettings _s;
+    private readonly HttpClient _http;
     private string? _token;           // el token se guarda para no pedir uno nuevo en cada llamada
     private DateTime _tokenVenceUtc;
 
-    public DonGestionClient(AppSettings settings) => _s = settings;
+    public DonGestionClient(AppSettings settings) : this(settings, HttpCompartido) { }
+
+    /// <summary>Permite usar otro HttpClient. Lo usan las pruebas, con respuestas falsas y sin red.</summary>
+    public DonGestionClient(AppSettings settings, HttpClient http)
+    {
+        _s = settings;
+        _http = http;
+    }
 
     // URL base normalizada; rechaza http:// para que las credenciales no viajen sin cifrar
     private string Base
@@ -48,7 +66,9 @@ public sealed class DonGestionClient
         };
 
         var urlToken = $"{Base}/oauth/token";
-        using var resp = await Http.PostAsync(urlToken, form, ct);
+        using var pedido = new HttpRequestMessage(HttpMethod.Post, urlToken) { Content = form };
+        pedido.Headers.UserAgent.ParseAdd(UserAgent);
+        using var resp = await _http.SendAsync(pedido, ct);
         var body = await resp.Content.ReadAsStringAsync(ct);
         if (!resp.IsSuccessStatusCode)
         {
@@ -80,16 +100,19 @@ public sealed class DonGestionClient
     }
 
     /// <summary>GET autenticado. Si el token venció (401), pide otro y reintenta una vez.</summary>
-    private async Task<string> GetAsync(string rutaYQuery, CancellationToken ct)
+    private Task<string> GetAsync(string rutaYQuery, CancellationToken ct) => GetAsync(new Uri(Base + rutaYQuery), ct);
+
+    private async Task<string> GetAsync(Uri url, CancellationToken ct)
     {
         for (var intento = 0; intento < 2; intento++)
         {
             var token = await ObtenerTokenAsync(ct);
-            using var req = new HttpRequestMessage(HttpMethod.Get, Base + rutaYQuery);
+            using var req = new HttpRequestMessage(HttpMethod.Get, url);
             req.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
             req.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/json"));
+            req.Headers.UserAgent.ParseAdd(UserAgent);
 
-            using var resp = await Http.SendAsync(req, ct);
+            using var resp = await _http.SendAsync(req, ct);
             if (resp.StatusCode == HttpStatusCode.Unauthorized && intento == 0)
             {
                 _token = null;
@@ -104,18 +127,56 @@ public sealed class DonGestionClient
         throw new InvalidOperationException("Don Gestión rechazó la autenticación.");
     }
 
-    public async Task<List<ClienteDg>> ListarClientesAsync(CancellationToken ct = default)
-    {
-        var json = await GetAsync("/connector/api/contactapi?type=customer&per_page=-1", ct);
-        return JsonSerializer.Deserialize<RespuestaLista<ClienteDg>>(json, Json)?.Data ?? new List<ClienteDg>();
-    }
+    public Task<List<ClienteDg>> ListarClientesAsync(CancellationToken ct = default)
+        => ListarTodasLasPaginasAsync<ClienteDg>($"/connector/api/contactapi?type=customer&per_page={PorPagina}", ct);
 
-    public async Task<List<VentaDg>> ListarVentasAsync(DateOnly desde, DateOnly hasta, CancellationToken ct = default)
+    public Task<List<VentaDg>> ListarVentasAsync(DateOnly desde, DateOnly hasta, CancellationToken ct = default)
     {
         var d = desde.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
         var h = hasta.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-        var json = await GetAsync($"/connector/api/sell?start_date={d}&end_date={h}&per_page=-1", ct);
-        return JsonSerializer.Deserialize<RespuestaLista<VentaDg>>(json, Json)?.Data ?? new List<VentaDg>();
+        return ListarTodasLasPaginasAsync<VentaDg>($"/connector/api/sell?start_date={d}&end_date={h}&per_page={PorPagina}", ct);
+    }
+
+    /// <summary>
+    /// Recorre todas las páginas de una lista siguiendo "links.next" y devuelve todos los registros.
+    /// Si algo falla a mitad de camino, lanza una excepción: nunca devuelve una lista incompleta,
+    /// porque una lista a la que le faltan clientes o ventas se ve normal y termina en facturas mal hechas.
+    /// </summary>
+    private async Task<List<T>> ListarTodasLasPaginasAsync<T>(string rutaYQuery, CancellationToken ct)
+    {
+        var baseUri = new Uri(Base);
+        var url = new Uri(Base + rutaYQuery);
+        var todos = new List<T>();
+
+        for (var pagina = 1; ; pagina++)
+        {
+            if (pagina > MaxPaginas)
+                throw new InvalidOperationException(
+                    $"Don Gestión siguió indicando más páginas después de {MaxPaginas}; se cortó la carga para no quedar en un bucle. La lista no se usó.");
+
+            string json;
+            try
+            {
+                json = await GetAsync(url, ct);
+            }
+            catch (Exception ex) when (pagina > 1 && ex is not OperationCanceledException)
+            {
+                throw new InvalidOperationException(
+                    $"La lista de Don Gestión quedó incompleta: falló la página {pagina}, así que no se usó. Volvé a intentar. ({ex.Message})", ex);
+            }
+
+            var respuesta = JsonSerializer.Deserialize<RespuestaLista<T>>(json, Json);
+            if (respuesta?.Data != null) todos.AddRange(respuesta.Data);
+
+            var siguiente = respuesta?.Links?.Next;
+            if (string.IsNullOrWhiteSpace(siguiente)) return todos;
+
+            // El token solo viaja al dominio configurado (mismo criterio que ArcaEndpoints con ARCA)
+            url = new Uri(baseUri, siguiente);
+            if (url.Scheme != Uri.UriSchemeHttps || !string.Equals(url.Host, baseUri.Host, StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException(
+                    $"Don Gestión indicó la página siguiente en otra dirección ({url.Host}); no se pidió para no enviarle el token. La lista quedó incompleta y no se usó.");
+        }
     }
 
     /// <summary>Devuelve el JSON sin procesar de un endpoint (sirve para diagnosticar).</summary>
