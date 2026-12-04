@@ -12,8 +12,9 @@ Es lo primero que se lee al retomar. Una sola fuente: este archivo. Cada ola o s
 
 ## Próximo paso
 
-1. Clonar el repo en la PC de trabajo, compilar, correr `dotnet test` y abrir la app en **homologación** para confirmar que la v0.3 funciona (configuración, preparar lote, emitir una Factura C de prueba).
-2. Abrir la primera ficha FDD en `docs/features/` con la feature que se elija de [PENDIENTES.md](../PENDIENTES.md).
+1. ~~Confirmar que la v0.3 funciona en homologación~~ (hecho, ver notas de cierre).
+2. Aprobar la ficha [traer todos los clientes y ventas](features/traer-todos-los-clientes-y-ventas.md) para pasar a implementarla (pruebas primero).
+3. En paralelo, sin código: conseguir el certificado de homologación y el punto de venta propio del Responsable Inscripto para la Factura A/B.
 
 ## Decisiones que esperan a la persona
 
@@ -24,3 +25,5 @@ Es lo primero que se lee al retomar. Una sola fuente: este archivo. Cada ola o s
 ## Notas de cierre
 
 - **2026-12-04**: se agregan `AGENTS.md`, `CLAUDE.md`, este estado, el mapa del dominio y los pendientes para trabajar con FDD. Sin cambios de código.
+- **2026-12-04**: revisión del repo y de la API de Don Gestión. Sobre `a6d0981`: compila sin advertencias y `dotnet test` da 103/103. La persona confirma que la v0.3 emite Factura C y envía e-mails a su casilla de prueba en homologación. Se suman a `PENDIENTES.md` la paginación de Don Gestión, el punto de venta propio, las ventas ya facturadas en Don Gestión y las ventas suspendidas; "cargar facturas en Don Gestión" queda como no posible por API. Primera ficha abierta (hito *diseñado*, espera aprobación): [traer todos los clientes y ventas](features/traer-todos-los-clientes-y-ventas.md).
+- **Pull requests abiertos (recomendación, decide la persona)**: #9 (Dependabot mensual y agrupado), #8 (Test.Sdk 18, solo pruebas) y #7 (QuestPDF, parche) → mergear. #6 (QRCoder 1.9) → mergear después de escanear el QR de un PDF de homologación. #5 (Sqlite 11, arrastra SQLitePCLRaw 3.x) → cerrar: .NET 10 es LTS. #4 (MailKit 5) → cerrar por ahora: CI falla porque cambió la API de `SendAsync`; migrarlo en una feature propia.
