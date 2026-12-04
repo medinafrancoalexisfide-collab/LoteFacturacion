@@ -39,3 +39,5 @@ installer/salida/
 
 # --- Herramientas locales ---
 .claude/
+
+CLAUDE.local.md
