@@ -38,10 +38,23 @@
 
 | Sistema | Cliente | Notas |
 |---|---|---|
-| Don Gestión (API REST, OAuth2) | `Infrastructure/DonGestionClient.cs` | `ListarClientesAsync`, `ListarVentasAsync`, `ObtenerCrudoAsync`. Solo lectura |
+| Don Gestión (API REST, OAuth2) | `Infrastructure/DonGestionClient.cs` | `ListarClientesAsync`, `ListarVentasAsync`, `ObtenerCrudoAsync`. Solo lectura. Ver "Lo que dice la API de Don Gestión" abajo |
 | ARCA WSAA | `Infrastructure/ArcaClient.cs` → `ObtenerTicketAsync` | TRA firmado con el `.pfx`; el ticket (~12 h) se guarda cifrado con DPAPI: `ta_{Ambiente}_{Cuit}_wsfe.dat` |
 | ARCA WSFEv1 | `ArcaClient`: `UltimoAutorizadoAsync`, `SolicitarCaeAsync`, `ConsultarComprobanteAsync` | Direcciones validadas en `Infrastructure/ArcaEndpoints.cs` |
 | SMTP | `Services/EmailService.cs` | Gmail requiere contraseña de aplicación |
+
+## Lo que dice la API de Don Gestión
+
+Fuente: https://dongestion.com/docs/llms-full.txt, leída el 2026-12-04. Lo marcado *(a confirmar)* no está documentado con detalle y hay que verlo en una respuesta real.
+
+- **Paginación**: `page` y `per_page`; máximo 500. `per_page=-1` **no** trae todo: devuelve páginas de 500 y hay que seguir `links.next` hasta `null` (o recorrer `meta.last_page`).
+- **Encabezados**: Cloudflare exige un `User-Agent` propio (si no, 403 con HTML); sin `Accept: application/json`, un token inválido devuelve 302 en lugar de 401.
+- **Límites**: 60 pedidos por minuto por usuario y 5 simultáneos por negocio (429 con `Retry-After`).
+- **Token**: `expires_in` de aproximadamente un año; hay `refresh_token`.
+- **Ventas** (`GET connector/api/sell`): campos `status` (`final`, `draft`), `type`, `is_quotation`, `is_suspend`, `payment_status`, `invoice_no` (número interno), `final_total`, `sell_lines`, `id_factura` *(sin documentar)*. **Ningún campo indica si la venta ya tiene CAE.**
+- **Contactos** (`connector/api/contactapi`): `default_cuit`, `default_invoice_type`, `email`, `mobile`. No hay campo de condición de IVA.
+- **Escritura**: se pueden crear ventas y contactos, pero **no hay endpoint para cargar el CAE o el número fiscal en una venta**. `sell-return` no emite nota de crédito en ARCA.
+- **Negocio** (`GET connector/api/business-details`): `cuit`, `tipo_afip`, `punto_venta` *(a confirmar qué punto de venta representa)*.
 
 ## Seguridad y soporte
 
