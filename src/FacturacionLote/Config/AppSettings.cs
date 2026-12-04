@@ -18,6 +18,9 @@ public static class AppPaths
         Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments), "FacturacionLote");
 
     public static string FacturasDir(string ambiente) => Path.Combine(DocumentosDir, "Facturas", ambiente);
+
+    /// <summary>Certificado de ARCA creado desde la app: uno por ambiente, para que homologación nunca toque producción.</summary>
+    public static string CertificadosDir(string ambiente) => Path.Combine(DatosDir, "certificados", ambiente);
 }
 
 /// <summary>Cifra y descifra textos con DPAPI de Windows.
@@ -152,7 +155,8 @@ public sealed class AppSettings
         if (string.IsNullOrEmpty(DgClientSecret)) { faltante = "client secret de Don Gestión"; return false; }
         if (CuitEmisor <= 0) { faltante = "CUIT del emisor"; return false; }
         if (PuntoVenta <= 0) { faltante = "punto de venta"; return false; }
-        if (string.IsNullOrWhiteSpace(RutaCertificado)) { faltante = "certificado (.pfx)"; return false; }
+        if (string.IsNullOrWhiteSpace(RutaCertificado) && !Infrastructure.CertificadoArca.Existe(AppPaths.CertificadosDir(Ambiente)))
+        { faltante = "certificado de ARCA (crealo desde Configuración o elegí un .pfx)"; return false; }
         if (string.IsNullOrWhiteSpace(RazonSocial)) { faltante = "razón social del emisor"; return false; }
         faltante = "";
         return true;

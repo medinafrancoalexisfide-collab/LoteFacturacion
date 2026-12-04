@@ -127,18 +127,51 @@ public sealed class ArcaClient
 </loginTicketRequest>";
     }
 
-    /// <summary>Firma el pedido con el certificado (.pfx). Así ARCA sabe que sos vos.</summary>
+    /// <summary>Firma el pedido de login con el certificado del ambiente. Así ARCA sabe que sos vos.</summary>
     private string FirmarTra(string traXml)
     {
-        if (!File.Exists(_s.RutaCertificado))
-            throw new FileNotFoundException($"No se encuentra el certificado: {_s.RutaCertificado}");
+        using var cert = CargarCertificado(_s, AppPaths.CertificadosDir(_s.Ambiente));
+        return FirmarCms(traXml, cert);
+    }
 
-        using var cert = X509CertificateLoader.LoadPkcs12FromFile(
-            _s.RutaCertificado, _s.CertPassword, X509KeyStorageFlags.DefaultKeySet);
-
+    /// <summary>Firma un texto en formato CMS (PKCS#7) con el certificado y lo devuelve en Base64, como pide WSAA.</summary>
+    public static string FirmarCms(string traXml, X509Certificate2 cert)
+    {
         var cms = new SignedCms(new ContentInfo(new UTF8Encoding(false).GetBytes(traXml)));
         cms.ComputeSignature(new CmsSigner(cert) { IncludeOption = X509IncludeOption.EndCertOnly });
         return Convert.ToBase64String(cms.Encode());
+    }
+
+    /// <summary>
+    /// Certificado con el que se firma: primero el creado desde la app para este ambiente;
+    /// si no hay, el .pfx configurado como antes (ruta + contraseña), que sigue funcionando igual.
+    /// </summary>
+    public static X509Certificate2 CargarCertificado(AppSettings s, string carpetaCertificados)
+    {
+        var desdeLaApp = new CertificadoArca(carpetaCertificados).Cargar();
+        if (desdeLaApp != null) return desdeLaApp;
+
+        if (string.IsNullOrWhiteSpace(s.RutaCertificado))
+            throw new InvalidOperationException(
+                $"No hay certificado de ARCA para {s.Ambiente}. Crealo e importalo desde Configuración.");
+        if (!File.Exists(s.RutaCertificado))
+            throw new FileNotFoundException($"No se encuentra el certificado: {s.RutaCertificado}");
+
+        return X509CertificateLoader.LoadPkcs12FromFile(s.RutaCertificado, s.CertPassword, X509KeyStorageFlags.DefaultKeySet);
+    }
+
+    /// <summary>Fecha de vencimiento del certificado que se usaría hoy; null si no hay uno que se pueda leer.</summary>
+    public static DateOnly? VencimientoCertificado(AppSettings s)
+    {
+        try
+        {
+            using var cert = CargarCertificado(s, AppPaths.CertificadosDir(s.Ambiente));
+            return DateOnly.FromDateTime(cert.NotAfter);
+        }
+        catch (Exception)
+        {
+            return null;   // sin certificado, archivo movido o contraseña incorrecta: se muestra "Sin certificado"
+        }
     }
 
     // ------------------------------------------------------------------

@@ -1,6 +1,6 @@
 # Crear, importar y renovar el certificado de ARCA desde la app, con aviso de vencimiento
 
-Hito: **diseñado** (espera aprobación de la persona)
+Hito: **implementado** (criterios 1 a 9 con evidencia; falta el criterio 10, por el camino real, para *verificado*)
 
 Ola 2 del [plan](../estado.md). Pendiente: [PENDIENTES.md](../../PENDIENTES.md) → "Guiar la creación del certificado y la clave dentro de la app".
 
@@ -70,7 +70,15 @@ Por el camino real (lo hace la persona, **sólo homologación**):
 
 - Línea de base (2026-12-04, `c2c4f0a`): `dotnet test` 110/110.
 - Hoy el certificado sólo se lee de un `.pfx` con contraseña (`ArcaClient.cs:133-137`, `SettingsForm.cs:88-93`).
+- Diseño aprobado por la persona el 2026-12-04.
+- **Pruebas primero** (`CertificadoArcaTests`: 13 métodos, 17 casos, para los criterios 1 a 9). Primero se dejaron sólo los esqueletos de las firmas (lanzaban `NotImplementedException`): los 17 casos fallaron y las 110 pruebas anteriores siguieron en verde.
+- En la primera corrida con el código fallaron 8 casos por un error de la **ayuda** de las pruebas (la autoridad de prueba no indicaba el padding RSA al firmar). Se corrigió la ayuda; lo que exige cada prueba no cambió.
+- **Después del cambio**: `dotnet build` sin advertencias; `dotnet test` **127/127**.
+- Criterio 9, comprobado aparte: después de correr las pruebas no existe `%LocalAppData%\FacturacionLote\certificados` y no quedan carpetas temporales.
+- Interfaz (sin pruebas automáticas, se ve en el criterio 10): en Configuración, la fila "Certificado desde la app" con el estado y los botones "Crear pedido…", "Importar certificado de ARCA…" y "Probar conexión con ARCA"; en la pantalla principal, el aviso de vencimiento junto al cartel de ambiente.
+- Criterio 10 (camino real, homologación): **sin correr**.
 
 ## Próximo paso
 
-Con la aprobación: escribir primero las pruebas de los criterios 1 a 9, que tienen que fallar. Después el código, y al final `dotnet test` completo.
+1. Revisión de seguridad del cambio (`/security-review`).
+2. La persona corre el criterio 10 en homologación: crear el pedido, subirlo en WSASS con su clave fiscal, importar el `.crt` y "Probar conexión con ARCA". Ahí se confirma también el formato del sujeto del CSR.
