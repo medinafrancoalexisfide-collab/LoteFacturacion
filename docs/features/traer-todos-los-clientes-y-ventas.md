@@ -1,6 +1,6 @@
 # Traer de Don Gestión todos los clientes y ventas del mes, sin faltantes
 
-Hito: **implementado** (criterios 1 a 7 con evidencia; falta el criterio 8, por el camino real, para *verificado*)
+Hito: **verificado** (los 8 criterios con evidencia; *integrado* lo marca la persona)
 
 Pendiente: [PENDIENTES.md](../../PENDIENTES.md) → "Traer de Don Gestión todos los clientes y ventas del mes, sin faltantes".
 
@@ -64,9 +64,9 @@ Criterio ajustado con la persona el 2026-12-04:
 - **Después del cambio**: `dotnet build` sin advertencias; `dotnet test` **110/110** (103 anteriores + 7 nuevas).
 - Criterio 8a (2026-12-04, rama nueva, API real, período noviembre 2026): la carga terminó sin errores ni 403; todas las ventas finales quedaron asociadas a un cliente. **Cumplido.**
 - Criterio 8c: clientes y ventas por debajo de 500, una sola página. Hoy el bug no afectaba. **Cumplido.**
-- Criterio 8b: **sin correr** (falta la misma carga con `main` para comparar).
+- Criterio 8b (2026-12-04): la misma carga con `main` dio las mismas cantidades de clientes y de ventas finales que la rama nueva, con el mismo resumen de facturas propuestas y control de IVA. **Cumplido.**
+- CI del PR #11: build-test y gitleaks en verde.
 
 ## Próximo paso
 
-La persona corre "Cargar clientes y ventas" con `main` y compara las dos cantidades del resumen con las de la rama nueva.
-Si son iguales → *verificado*. *Integrado* lo marca la persona al mergear.
+La persona revisa y mergea el PR #11; con eso marca *integrado*.
