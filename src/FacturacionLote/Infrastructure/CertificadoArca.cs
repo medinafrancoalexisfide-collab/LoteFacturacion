@@ -195,13 +195,13 @@ public sealed class CertificadoArca
 
     private static readonly HashSet<string> ExtensionesCertificado = new(StringComparer.OrdinalIgnoreCase) { ".crt", ".cer", ".pem" };
 
-    // Página de ARCA para el navegador (no es un servicio que llame la app). ARCA no respeta el enlace directo
-    // a un servicio (después del login vuelve al inicio), así que se abre el ingreso y el servicio se busca desde ahí.
+    // Páginas de ARCA para el navegador (no son servicios que llame la app).
+    // WSASS abre directo si ya hay sesión iniciada en ARCA; si no, ARCA pide la clave fiscal y deja en el inicio.
+    private const string PaginaWsassHomologacion = "https://wsass-homo.afip.gob.ar/wsass/portal/main.aspx";
     private const string PaginaIngreso = "https://auth.afip.gob.ar/contribuyente_/login.xhtml";
 
-    /// <summary>Página de ARCA que abre el asistente: el ingreso con clave fiscal, en los dos ambientes.
-    /// El servicio a buscar (WSASS o Administración de Certificados Digitales) lo indican los pasos del asistente.</summary>
-    public static string PaginaArca(bool produccion) => PaginaIngreso;
+    /// <summary>Página de ARCA que abre el asistente: WSASS en homologación, ingreso con clave fiscal en producción.</summary>
+    public static string PaginaArca(bool produccion) => produccion ? PaginaIngreso : PaginaWsassHomologacion;
 
     /// <summary>Paso en el que arranca el asistente: 1 (crear pedido) o 3 (importar), si ya hay un pedido esperando.</summary>
     public static int PasoInicialAsistente(bool hayPedidoPendiente) => hayPedidoPendiente ? 3 : 1;

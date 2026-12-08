@@ -152,9 +152,10 @@ public sealed class AsistenteCertificadoForm : Form
           "4. Volvé al inicio, buscá \"relaciones\" y en \"Administrador de Relaciones de Clave Fiscal\" creá una relación " +
           "con el servicio de facturación electrónica (wsfe) para ese certificado."
         : "En ARCA (homologación, con tu clave fiscal):\n" +
-          "1. Apretá \"Abrir ARCA\" e ingresá con tu clave fiscal.\n" +
-          "2. En el buscador de servicios del inicio escribí \"WSASS\" y entrá a \"WSASS - Autogestión Certificados Homologación\". " +
-          "Si no aparece, agregalo una vez desde \"Administrador de Relaciones de Clave Fiscal\".\n" +
+          "1. Apretá \"Abrir ARCA\": se abre WSASS (certificados de homologación). Si te pide la clave fiscal y después te deja " +
+          "en el inicio de ARCA, apretá \"Abrir ARCA\" otra vez: con la sesión iniciada entra directo.\n" +
+          "2. Si WSASS no abre, en el buscador de servicios del inicio escribí \"WSASS\". Si no aparece, agregalo una vez " +
+          "desde \"Administrador de Relaciones de Clave Fiscal\".\n" +
           "3. \"Nuevo certificado\": poné el nombre " + Alias + " y pegá el pedido (Ctrl+V).\n" +
           "4. \"Crear autorización a servicio\": elegí ese certificado y el servicio wsfe.\n" +
           "5. Descargá el certificado, o copiá el texto que muestra ARCA (empieza con -----BEGIN CERTIFICATE-----).";
