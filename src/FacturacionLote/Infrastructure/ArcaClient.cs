@@ -199,9 +199,9 @@ public sealed class ArcaClient
     /// Ante un corte de red o una respuesta rara lanza una excepción: en ese caso el estado de la
     /// factura es INCIERTO y hay que verificarlo con ConsultarComprobanteAsync antes de reintentar.
     /// </summary>
-    public async Task<ResultadoCae> SolicitarCaeAsync(SolicitudFactura r, CancellationToken ct = default)
+    /// <summary>Arma el cuerpo de FECAESolicitar (Factura A, B o C). Separado para poder probarlo sin red.</summary>
+    public static string ArmarFecaeSolicitar(SolicitudFactura r, string authXml)
     {
-        var (token, sign) = await ObtenerTicketAsync(ct);
         var total = r.ImporteTotal.ToString("0.00", CultureInfo.InvariantCulture);
         var neto = r.ImporteNeto.ToString("0.00", CultureInfo.InvariantCulture);
         var iva = r.ImporteIva.ToString("0.00", CultureInfo.InvariantCulture);
@@ -212,7 +212,7 @@ public sealed class ArcaClient
             ? $"<ar:Iva><ar:AlicIva><ar:Id>{r.AlicuotaId}</ar:Id><ar:BaseImp>{neto}</ar:BaseImp><ar:Importe>{iva}</ar:Importe></ar:AlicIva></ar:Iva>"
             : "";
 
-        var cuerpo = $@"<ar:FECAESolicitar>{Auth(token, sign)}
+        var cuerpo = $@"<ar:FECAESolicitar>{authXml}
 <ar:FeCAEReq>
 <ar:FeCabReq><ar:CantReg>1</ar:CantReg><ar:PtoVta>{r.PtoVta}</ar:PtoVta><ar:CbteTipo>{r.CbteTipo}</ar:CbteTipo></ar:FeCabReq>
 <ar:FeDetReq><ar:FECAEDetRequest>
@@ -238,6 +238,13 @@ public sealed class ArcaClient
 </ar:FECAEDetRequest></ar:FeDetReq>
 </ar:FeCAEReq>
 </ar:FECAESolicitar>";
+        return cuerpo;
+    }
+
+    public async Task<ResultadoCae> SolicitarCaeAsync(SolicitudFactura r, CancellationToken ct = default)
+    {
+        var (token, sign) = await ObtenerTicketAsync(ct);
+        var cuerpo = ArmarFecaeSolicitar(r, Auth(token, sign));
 
         var doc = await LlamarWsfeAsync("FECAESolicitar", cuerpo, ct);
 

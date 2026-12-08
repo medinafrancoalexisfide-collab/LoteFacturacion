@@ -16,10 +16,13 @@ public sealed class Database
 
     private readonly string _cs;
 
-    public Database()
+    public Database() : this(AppPaths.DbPath) { }
+
+    /// <param name="rutaDb">Archivo de la base. La app usa AppPaths.DbPath; las pruebas, uno temporal.</param>
+    public Database(string rutaDb)
     {
-        Directory.CreateDirectory(AppPaths.DatosDir);
-        _cs = new SqliteConnectionStringBuilder { DataSource = AppPaths.DbPath }.ToString();
+        Directory.CreateDirectory(Path.GetDirectoryName(rutaDb)!);
+        _cs = new SqliteConnectionStringBuilder { DataSource = rutaDb }.ToString();
         Inicializar();
     }
 
@@ -96,6 +99,8 @@ CREATE TABLE IF NOT EXISTS EnvioEmail (
 );";
         cmd.ExecuteNonQuery();
 
+        MigrarCondicionIvaPorAmbiente(c);
+
         // Bases creadas con versiones anteriores: se agregan las columnas nuevas (neto, IVA y alícuota).
         if (AsegurarColumna(c, "Factura", "ImporteNetoCentavos", "INTEGER NOT NULL DEFAULT 0"))
         {
@@ -107,6 +112,33 @@ CREATE TABLE IF NOT EXISTS EnvioEmail (
             actualizar.CommandText = "UPDATE Factura SET ImporteNetoCentavos = ImporteCentavos WHERE ImporteNetoCentavos = 0;";
             actualizar.ExecuteNonQuery();
         }
+    }
+
+    /// <summary>
+    /// La condición de IVA de cada cliente se guarda por ambiente, para que lo confirmado en homologación
+    /// no aparezca como confirmado en producción. La primera vez, las condiciones que había en ClienteConfig
+    /// pasan a homologación: producción todavía no se había usado. ClienteConfig queda sólo para "facturar sí/no".
+    /// </summary>
+    private static void MigrarCondicionIvaPorAmbiente(SqliteConnection c)
+    {
+        using var existe = c.CreateCommand();
+        existe.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'ClienteCondIva';";
+        if (Convert.ToInt64(existe.ExecuteScalar(), CultureInfo.InvariantCulture) > 0) return;
+
+        using var tx = c.BeginTransaction();
+        using var cmd = c.CreateCommand();
+        cmd.Transaction = tx;
+        cmd.CommandText = @"
+CREATE TABLE ClienteCondIva (
+    Ambiente TEXT NOT NULL,
+    ClienteId INTEGER NOT NULL,
+    CondIva INTEGER NOT NULL,
+    PRIMARY KEY (Ambiente, ClienteId)
+);
+INSERT INTO ClienteCondIva (Ambiente, ClienteId, CondIva)
+    SELECT 'HOMOLOGACION', ClienteId, CondIva FROM ClienteConfig WHERE CondIva IS NOT NULL;";
+        cmd.ExecuteNonQuery();
+        tx.Commit();
     }
 
     // ------------------------------------------------------------------
@@ -251,23 +283,26 @@ VALUES ($lote, $amb, $cid, $cli, $cuit, $iva, $imp, $pv, $tipo, $nro, $d, $h, $v
     //  Preferencias por cliente (condición de IVA y selección por defecto)
     // ------------------------------------------------------------------
 
-    public Dictionary<int, int> CondicionesIva()
+    /// <summary>Condición de IVA guardada de cada cliente, en ESE ambiente.</summary>
+    public Dictionary<int, int> CondicionesIva(string ambiente)
     {
         using var c = Abrir();
         using var cmd = c.CreateCommand();
-        cmd.CommandText = "SELECT ClienteId, CondIva FROM ClienteConfig WHERE CondIva IS NOT NULL;";
+        cmd.CommandText = "SELECT ClienteId, CondIva FROM ClienteCondIva WHERE Ambiente = $amb;";
+        cmd.Parameters.AddWithValue("$amb", ambiente);
         var dic = new Dictionary<int, int>();
         using var r = cmd.ExecuteReader();
         while (r.Read()) dic[r.GetInt32(0)] = r.GetInt32(1);
         return dic;
     }
 
-    public void GuardarCondIva(int clienteId, int condIva)
+    public void GuardarCondIva(string ambiente, int clienteId, int condIva)
     {
         using var c = Abrir();
         using var cmd = c.CreateCommand();
-        cmd.CommandText = @"INSERT INTO ClienteConfig (ClienteId, CondIva) VALUES ($c, $i)
-ON CONFLICT(ClienteId) DO UPDATE SET CondIva = excluded.CondIva;";
+        cmd.CommandText = @"INSERT INTO ClienteCondIva (Ambiente, ClienteId, CondIva) VALUES ($amb, $c, $i)
+ON CONFLICT(Ambiente, ClienteId) DO UPDATE SET CondIva = excluded.CondIva;";
+        cmd.Parameters.AddWithValue("$amb", ambiente);
         cmd.Parameters.AddWithValue("$c", clienteId);
         cmd.Parameters.AddWithValue("$i", condIva);
         cmd.ExecuteNonQuery();

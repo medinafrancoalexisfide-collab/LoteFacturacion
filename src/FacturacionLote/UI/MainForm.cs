@@ -21,6 +21,7 @@ public sealed class MainForm : Form
     private readonly DateTimePicker _dtpEmision = new();
     private readonly Label _lblPeriodo = new();
     private readonly Button _btnConfig = new();
+    private readonly Button _btnAmbiente = new() { AutoSize = true, Margin = new Padding(4, 6, 8, 0) };
     private readonly Button _btnCargar = new();
     private readonly Button _btnFacturar = new();
     private readonly Button _btnCancelar = new();
@@ -88,6 +89,8 @@ public sealed class MainForm : Form
         _lblAmbiente.TextAlign = ContentAlignment.MiddleCenter;
         _lblAmbiente.Font = new Font(Font, FontStyle.Bold);
         barra.Controls.Add(_lblAmbiente);
+        _btnAmbiente.Click += OnCambiarAmbiente;
+        barra.Controls.Add(_btnAmbiente);
 
         _lblEmisor.AutoSize = true;
         _lblEmisor.Margin = new Padding(8, 8, 8, 0);
@@ -305,13 +308,17 @@ public sealed class MainForm : Form
                 if (args.PropertyName == nameof(FilaLote.Facturar))
                     _db.GuardarSeleccion(fila.ClienteId, fila.Facturar);
                 else if (args.PropertyName == nameof(FilaLote.CondIva) && fila.CondIva != 0)
-                    _db.GuardarCondIva(fila.ClienteId, fila.CondIva);
+                    _db.GuardarCondIva(_s.Ambiente, fila.ClienteId, fila.CondIva);
                 ActualizarResumen();
             };
         }
 
         AplicarFiltro();
         Log(res.Resumen);
+
+        // En producción, el control del punto de venta se muestra aparte: si bloquea, no se puede facturar nada
+        if (_s.UsarProduccion && res.AvisoPuntoVenta != null)
+            MessageBox.Show(this, res.AvisoPuntoVenta, "Punto de venta", MessageBoxButtons.OK, MessageBoxIcon.Warning);
     }
 
     /// <summary>Muestra solo las filas que corresponden al filtro elegido ("lo que ves es lo que se factura").</summary>
@@ -506,8 +513,41 @@ public sealed class MainForm : Form
         return false;
     }
 
+    /// <summary>
+    /// Cambia entre homologación y producción. Pasar a producción exige escribir PRODUCCION;
+    /// volver a homologación no pide nada. Cada lote en producción sigue pidiendo su propia confirmación.
+    /// </summary>
+    private void OnCambiarAmbiente(object? sender, EventArgs e)
+    {
+        var aProduccion = !_s.UsarProduccion;
+        string? escrito = null;
+        if (aProduccion)
+        {
+            var confirmado = ConfirmacionEscrita.Pedir(this, "Pasar a PRODUCCIÓN",
+                "Desde ahora las facturas que se emitan son REALES, con validez fiscal ante ARCA.\n\n" +
+                "Antes de emitir, revisá en Configuración el certificado de producción, el punto de venta propio " +
+                "(distinto del de Don Gestión) y la condición de IVA de cada cliente.\n\n" +
+                "Cada lote va a volver a pedir confirmación.",
+                CambioAmbiente.PalabraProduccion);
+            if (!confirmado) return;
+            escrito = CambioAmbiente.PalabraProduccion;
+        }
+
+        if (!CambioAmbiente.Aplicar(_s, aProduccion, escrito)) return;
+
+        SettingsStore.Save(_s);
+        ReconstruirServicios();
+        ActualizarBanner();
+        _todas = new List<FilaLote>();   // la lista cargada era del otro ambiente
+        AplicarFiltro();
+        Log(_s.UsarProduccion
+            ? "Ambiente cambiado a PRODUCCIÓN. Volvé a cargar la lista."
+            : "Ambiente cambiado a homologación (pruebas). Volvé a cargar la lista.");
+    }
+
     private void ActualizarBanner()
     {
+        _btnAmbiente.Text = _s.UsarProduccion ? "Volver a homologación" : "Cambiar a producción…";
         if (_s.UsarProduccion)
         {
             _lblAmbiente.Text = "AMBIENTE: PRODUCCIÓN (validez fiscal)";
@@ -554,6 +594,7 @@ public sealed class MainForm : Form
         _ocupado = ocupado;
         _btnCargar.Enabled = !ocupado;
         _btnConfig.Enabled = !ocupado;
+        _btnAmbiente.Enabled = !ocupado;
         _cmbFiltro.Enabled = !ocupado;
         _btnCancelar.Enabled = ocupado && _cts != null;
         _grid.Enabled = !ocupado;

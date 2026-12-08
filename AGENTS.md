@@ -24,7 +24,7 @@ dotnet run --project src/FacturacionLote
 ## Constitución (no se rompe, por chico que sea el cambio)
 
 1. **Nada irreversible sin el ok explícito de la persona responsable**: emitir en producción, enviar e-mails reales a clientes, crear o modificar ventas en Don Gestión, cambiar credenciales productivas, publicar. El agente propone y espera.
-2. **Siempre arranca en homologación.** Producción es deliberada: se edita `settings.json` y cada lote exige escribir `PRODUCCION` (`ConfirmacionReforzada`).
+2. **Siempre arranca en homologación.** Producción es deliberada: se activa con "Cambiar a producción…" en la pantalla principal escribiendo `PRODUCCION` (o editando `settings.json`), y cada lote vuelve a exigir escribir `PRODUCCION` (`ConfirmacionReforzada`). Volver a homologación no pide nada. *(Cambiada con el OK de la persona el 2026-12-08; antes sólo se podía editando `settings.json`.)*
 3. **E-mails**: por defecto todo va a la casilla de prueba. El envío real exige `UsarProduccion` y `EmailEnviarAClientes` en `true` y escribir `ENVIAR`.
 4. **Este repositorio es público.** No hay credenciales, certificados, CUIT reales, datos de clientes, nombres de clientes ni capturas con datos reales; ni en el código, ni en las pruebas, ni en los mensajes de commit, ni en issues o pull requests. Los ejemplos usan datos inventados.
 5. **Secretos**: contraseñas, client secret y ticket de ARCA se guardan cifrados con DPAPI (`Secretos`). Nunca en texto plano ni en el registro.

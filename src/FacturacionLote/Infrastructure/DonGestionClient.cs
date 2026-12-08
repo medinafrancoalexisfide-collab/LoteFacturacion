@@ -179,6 +179,41 @@ public sealed class DonGestionClient
         }
     }
 
+    /// <summary>Punto de venta que usa el facturador de Don Gestión (business-details → punto_venta), o null si no lo informa.</summary>
+    /// <remarks>Si la API falla o no trae el dato, devuelve null: quien llama decide (en producción, bloquear).</remarks>
+    public async Task<int?> PuntoVentaAsync(CancellationToken ct = default)
+    {
+        string json;
+        try
+        {
+            json = await GetAsync("/connector/api/business-details", ct);
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or HttpRequestException
+                                   || (ex is TaskCanceledException && !ct.IsCancellationRequested))
+        {
+            return null;
+        }
+
+        try
+        {
+            using var doc = JsonDocument.Parse(json);
+            var raiz = doc.RootElement;
+            if (raiz.ValueKind == JsonValueKind.Object && raiz.TryGetProperty("data", out var data) && data.ValueKind == JsonValueKind.Object)
+                raiz = data;
+            if (raiz.ValueKind != JsonValueKind.Object || !raiz.TryGetProperty("punto_venta", out var pv)) return null;
+
+            int valor;
+            if (pv.ValueKind == JsonValueKind.Number && pv.TryGetInt32(out valor)) { }
+            else if (pv.ValueKind == JsonValueKind.String && int.TryParse(pv.GetString(), NumberStyles.None, CultureInfo.InvariantCulture, out valor)) { }
+            else return null;
+            return valor > 0 ? valor : null;
+        }
+        catch (JsonException)
+        {
+            return null;
+        }
+    }
+
     /// <summary>Devuelve el JSON sin procesar de un endpoint (sirve para diagnosticar).</summary>
     public Task<string> ObtenerCrudoAsync(string rutaYQuery, CancellationToken ct = default)
         => GetAsync(rutaYQuery, ct);

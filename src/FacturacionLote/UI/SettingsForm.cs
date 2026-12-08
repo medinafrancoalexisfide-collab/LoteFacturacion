@@ -329,7 +329,7 @@ public sealed class SettingsForm : Form
             RutaCertificado = _cert.Text.Trim(),
             CertPassword = _certPass.Text,
             CondIvaReceptorPorDefecto = _condIva.SelectedValue is int v ? v : 5,
-            UsarProduccion = _actual.UsarProduccion, // solo se cambia a mano en settings.json
+            UsarProduccion = _actual.UsarProduccion, // se cambia con "Cambiar a producción…" de la pantalla principal o en settings.json
             ArcaUrlWsaa = _actual.ArcaUrlWsaa,       // idem: ajustes avanzados que no se editan en esta ventana
             ConfirmacionReforzada = _actual.ConfirmacionReforzada,
             ArcaUrlWsfe = _actual.ArcaUrlWsfe,
