@@ -17,6 +17,7 @@ public sealed class MainForm : Form
 
     private readonly Label _lblAmbiente = new();
     private readonly Label _lblEmisor = new();
+    private readonly Label _lblCertificado = new();
     private readonly DateTimePicker _dtpEmision = new();
     private readonly Label _lblPeriodo = new();
     private readonly Button _btnConfig = new();
@@ -91,6 +92,10 @@ public sealed class MainForm : Form
         _lblEmisor.AutoSize = true;
         _lblEmisor.Margin = new Padding(8, 8, 8, 0);
         barra.Controls.Add(_lblEmisor);
+
+        _lblCertificado.AutoSize = true;
+        _lblCertificado.Margin = new Padding(0, 8, 8, 0);
+        barra.Controls.Add(_lblCertificado);
 
         ConfigurarBoton(_btnConfig, "Configuración", (_, _) => AbrirConfiguracion());
         barra.Controls.Add(_btnConfig);
@@ -518,6 +523,17 @@ public sealed class MainForm : Form
         _lblEmisor.Text = _s.EmisorResponsableInscripto
             ? "Emisor: Responsable Inscripto (Facturas A y B)"
             : "Emisor: Monotributista (Factura C)";
+
+        // Aviso de vencimiento del certificado: si vence, ARCA rechaza el login y no se puede facturar
+        var estado = CertificadoArca.Estado(ArcaClient.VencimientoCertificado(_s), DateOnly.FromDateTime(DateTime.Today));
+        _lblCertificado.Text = estado.Texto;
+        _lblCertificado.ForeColor = estado.Nivel switch
+        {
+            NivelAviso.Normal => SystemColors.ControlText,
+            NivelAviso.PorVencer => Color.DarkOrange,
+            _ => Color.Firebrick
+        };
+        _lblCertificado.Font = new Font(Font, estado.Nivel == NivelAviso.Normal ? FontStyle.Regular : FontStyle.Bold);
     }
 
     private void ActualizarPeriodo()

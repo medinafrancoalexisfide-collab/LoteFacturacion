@@ -1,6 +1,6 @@
 # Traer de Don Gestión todos los clientes y ventas del mes, sin faltantes
 
-Hito: **verificado** (los 8 criterios con evidencia; *integrado* lo marca la persona)
+Hito: **integrado** (la persona mergeó el PR #11 el 2026-12-04)
 
 Pendiente: [PENDIENTES.md](../../PENDIENTES.md) → "Traer de Don Gestión todos los clientes y ventas del mes, sin faltantes".
 

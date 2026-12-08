@@ -1,6 +1,7 @@
 ﻿using System.Globalization;
 using FacturacionLote.Config;
 using FacturacionLote.Domain;
+using FacturacionLote.Infrastructure;
 
 namespace FacturacionLote.UI;
 
@@ -20,6 +21,8 @@ public sealed class SettingsForm : Form
     private readonly TextBox _cert = new();
     private readonly TextBox _certPass = new() { UseSystemPasswordChar = true };
     private readonly ComboBox _condIva = new() { DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly Label _lblCertApp = new();
+    private readonly Button _btnProbar = new();
 
     private readonly TextBox _razon = new();
     private readonly TextBox _domicilio = new();
@@ -90,9 +93,21 @@ public sealed class SettingsForm : Form
         };
         filaCert.Controls.Add(_cert, 0, 0);
         filaCert.Controls.Add(btnExaminar, 1, 0);
-        Agregar(tabla, "Certificado (.pfx)", filaCert);
+        Agregar(tabla, "Certificado .pfx (respaldo)", filaCert);
 
-        Agregar(tabla, "Contraseña del certificado", _certPass);
+        Agregar(tabla, "Contraseña del .pfx", _certPass);
+
+        // Certificado creado desde la app (sin OpenSSL): reemplaza al .pfx de arriba cuando existe
+        var filaCertApp = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
+        _lblCertApp.AutoSize = true;
+        _lblCertApp.Margin = new Padding(0, 6, 8, 0);
+        var btnAsistente = new Button { Text = "Configurar certificado de ARCA…", AutoSize = true };
+        _btnProbar.Text = "Probar conexión con ARCA";
+        _btnProbar.AutoSize = true;
+        btnAsistente.Click += OnAsistenteCertificado;
+        _btnProbar.Click += OnProbarConexion;
+        filaCertApp.Controls.AddRange(new Control[] { _lblCertApp, btnAsistente, _btnProbar });
+        Agregar(tabla, $"Certificado desde la app ({_actual.Ambiente.ToLowerInvariant()})", filaCertApp);
 
         _condIva.DataSource = Catalogos.CondicionesIva;
         _condIva.DisplayMember = nameof(CondIvaItem.Texto);
@@ -204,6 +219,80 @@ public sealed class SettingsForm : Form
         _smtpUsuario.Text = _actual.SmtpUsuario;
         _smtpPass.Text = _actual.SmtpPassword;
         _emailPrueba.Text = _actual.EmailPruebaDestino;
+
+        ActualizarEstadoCertificado();
+    }
+
+    // ------------------------------------------------------------------
+    //  Certificado de ARCA creado desde la app
+    // ------------------------------------------------------------------
+
+    private CertificadoArca CertificadoDelAmbiente => new(AppPaths.CertificadosDir(_actual.Ambiente));
+
+    /// <summary>Ajustes con lo que está escrito ahora en la ventana (aunque todavía no se haya guardado).</summary>
+    private AppSettings AjustesEnPantalla() => new()
+    {
+        CuitEmisor = long.TryParse(Cuit.Validar(_cuit.Text), NumberStyles.Integer, CultureInfo.InvariantCulture, out var c) ? c : 0,
+        PuntoVenta = int.TryParse(_ptoVta.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out var p) ? p : 0,
+        RutaCertificado = _cert.Text.Trim(),
+        CertPassword = _certPass.Text,
+        EmisorResponsableInscripto = _emisor.SelectedValue is bool esInscripto && esInscripto,
+        UsarProduccion = _actual.UsarProduccion,
+        ArcaUrlWsaa = _actual.ArcaUrlWsaa,
+        ArcaUrlWsfe = _actual.ArcaUrlWsfe
+    };
+
+    private void ActualizarEstadoCertificado()
+    {
+        var estado = CertificadoArca.Estado(ArcaClient.VencimientoCertificado(AjustesEnPantalla()), DateOnly.FromDateTime(DateTime.Today));
+        // Cuál se usa: el de la app tiene prioridad; el .pfx sólo si no hay uno creado desde la app (ArcaClient.CargarCertificado)
+        var cual = CertificadoArca.Existe(AppPaths.CertificadosDir(_actual.Ambiente)) ? "En uso: el creado desde la app (el .pfx queda de respaldo)"
+            : !string.IsNullOrWhiteSpace(_cert.Text) ? "En uso: el .pfx de arriba"
+            : "";
+        _lblCertApp.Text = (cual.Length > 0 ? cual + " · " : "") + estado.Texto + (CertificadoDelAmbiente.HayPedidoPendiente ? " · hay un pedido esperando el certificado de ARCA" : "");
+        _lblCertApp.ForeColor = estado.Nivel == NivelAviso.Normal ? SystemColors.ControlText
+            : estado.Nivel == NivelAviso.PorVencer ? Color.DarkOrange : Color.Firebrick;
+    }
+
+    /// <summary>Abre el asistente de 3 pasos (crear pedido, presentarlo en ARCA, importar y probar).</summary>
+    private void OnAsistenteCertificado(object? sender, EventArgs e)
+    {
+        var ajustes = AjustesEnPantalla();
+        if (ajustes.CuitEmisor <= 0) { Aviso("Primero cargá un CUIT del emisor válido."); return; }
+        if (string.IsNullOrWhiteSpace(_razon.Text)) { Aviso("Primero cargá la razón social del emisor."); return; }
+
+        using (var asistente = new AsistenteCertificadoForm(ajustes, _razon.Text.Trim()))
+            asistente.ShowDialog(this);
+        ActualizarEstadoCertificado();
+    }
+
+    /// <summary>Hace el login en ARCA y consulta el último comprobante autorizado. Solo consulta: no emite nada.</summary>
+    private async void OnProbarConexion(object? sender, EventArgs e)
+    {
+        var ajustes = AjustesEnPantalla();
+        if (ajustes.CuitEmisor <= 0 || ajustes.PuntoVenta <= 0)
+        { Aviso("Primero cargá un CUIT del emisor válido y el punto de venta."); return; }
+
+        if (!ConexionArca.Confirmar(this, ajustes)) return;
+
+        _btnProbar.Enabled = false;
+        UseWaitCursor = true;
+        try
+        {
+            var detalle = await ConexionArca.ProbarAsync(ajustes);
+            MessageBox.Show(this, $"Conexión correcta con ARCA ({_actual.Ambiente}).\n\n{detalle}",
+                "Probar conexión", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            Registro.Error("probar conexión con ARCA", ex);
+            Aviso($"No se pudo conectar con ARCA: {ex.Message}");
+        }
+        finally
+        {
+            _btnProbar.Enabled = true;
+            UseWaitCursor = false;
+        }
     }
 
     // Valida lo cargado y arma la configuración nueva
