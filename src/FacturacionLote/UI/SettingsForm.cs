@@ -93,9 +93,9 @@ public sealed class SettingsForm : Form
         };
         filaCert.Controls.Add(_cert, 0, 0);
         filaCert.Controls.Add(btnExaminar, 1, 0);
-        Agregar(tabla, "Certificado (.pfx)", filaCert);
+        Agregar(tabla, "Certificado .pfx (respaldo)", filaCert);
 
-        Agregar(tabla, "Contraseña del certificado", _certPass);
+        Agregar(tabla, "Contraseña del .pfx", _certPass);
 
         // Certificado creado desde la app (sin OpenSSL): reemplaza al .pfx de arriba cuando existe
         var filaCertApp = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
@@ -245,7 +245,11 @@ public sealed class SettingsForm : Form
     private void ActualizarEstadoCertificado()
     {
         var estado = CertificadoArca.Estado(ArcaClient.VencimientoCertificado(AjustesEnPantalla()), DateOnly.FromDateTime(DateTime.Today));
-        _lblCertApp.Text = estado.Texto + (CertificadoDelAmbiente.HayPedidoPendiente ? " · hay un pedido esperando el certificado de ARCA" : "");
+        // Cuál se usa: el de la app tiene prioridad; el .pfx sólo si no hay uno creado desde la app (ArcaClient.CargarCertificado)
+        var cual = CertificadoArca.Existe(AppPaths.CertificadosDir(_actual.Ambiente)) ? "En uso: el creado desde la app (el .pfx queda de respaldo)"
+            : !string.IsNullOrWhiteSpace(_cert.Text) ? "En uso: el .pfx de arriba"
+            : "";
+        _lblCertApp.Text = (cual.Length > 0 ? cual + " · " : "") + estado.Texto + (CertificadoDelAmbiente.HayPedidoPendiente ? " · hay un pedido esperando el certificado de ARCA" : "");
         _lblCertApp.ForeColor = estado.Nivel == NivelAviso.Normal ? SystemColors.ControlText
             : estado.Nivel == NivelAviso.PorVencer ? Color.DarkOrange : Color.Firebrick;
     }
