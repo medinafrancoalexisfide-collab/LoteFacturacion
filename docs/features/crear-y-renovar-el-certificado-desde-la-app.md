@@ -1,6 +1,6 @@
 # Crear, importar y renovar el certificado de ARCA desde la app, con aviso de vencimiento
 
-Hito: **implementado** (criterios 1 a 9 y 11 a 15 con evidencia). Para *verificado* falta el criterio 10, por el camino real, con el asistente.
+Hito: **verificado** (criterios 1 a 15; el 10 por el camino real en homologación, 2026-12-08). *Integrado* lo marca la persona al mergear el PR #16.
 
 Ola 2 del [plan](../estado.md). Pendiente: [PENDIENTES.md](../../PENDIENTES.md) → "Guiar la creación del certificado y la clave dentro de la app".
 
@@ -111,6 +111,7 @@ Decisiones de la ampliación:
 - **Ampliación** (aprobada por la persona el 2026-12-08). Pruebas primero en `CertificadoAsistenteTests`: 9 métodos y 15 casos para los criterios 11 a 14. Contra esqueletos `NotImplementedException` fallaron los 15 y las 127 anteriores siguieron en verde.
 - Después del cambio: `dotnet build` sin advertencias y `dotnet test` **142/142** (criterio 15). Las pruebas no tocaron la carpeta Descargas real, no crearon `%LocalAppData%\FacturacionLote\certificados` y no dejaron temporales.
 - La pantalla del asistente no tiene pruebas automáticas: se ve en el criterio 10.
+- **Criterio 10, cumplido** (2026-12-08, la persona, en homologación): pedido creado en el asistente, certificado nuevo creado y autorizado a wsfe en WSASS (el anterior se dejó activo), importado en la app. Configuración muestra "En uso: el creado desde la app" y "Probar conexión con ARCA" responde "Conexión correcta" con el número del último comprobante. Queda confirmado que ARCA acepta el formato del pedido.
 - Criterio 10, primer intento (2026-12-08, la persona): "Abrir ARCA" llevaba a ARCA pero, después de iniciar sesión, volvía al inicio. Se corrigió primero la prueba del criterio 13 (falló), después el código y los pasos del asistente (buscar el servicio desde el inicio): 142/142. La persona confirmó después la dirección de WSASS: homologación volvió a abrir WSASS, y los pasos explican que, si ARCA deja en el inicio después del login, se apriete "Abrir ARCA" otra vez. Prueba primero (falló) y después 142/142.
 
 ## Próximo paso
