@@ -46,7 +46,8 @@ public sealed partial class BillingService
         var ventas = await _dg.ListarVentasAsync(desde, hasta, ct);
 
         // El punto de venta de la app no puede ser el del facturador de Don Gestión (se cruzaría la numeración)
-        var puntoVenta = ControlPuntoVenta.Evaluar(_s.UsarProduccion, _s.PuntoVenta, await _dg.PuntoVentaAsync(ct));
+        var puntoVentaDg = await _dg.PuntoVentaAsync(ct);
+        var puntoVenta = ControlPuntoVenta.Evaluar(_s.UsarProduccion, _s.PuntoVenta, puntoVentaDg);
         _controlPuntoVenta = puntoVenta;
 
         // Solo ventas finales (se excluyen borradores, cotizaciones, devoluciones).
@@ -222,6 +223,9 @@ public sealed partial class BillingService
                        $"con default_cuit: {clientes.Count(c => !string.IsNullOrWhiteSpace(c.DefaultCuit))}.";
         }
 
+        // Siempre se informa (también en homologación), para saber antes de producción si Don Gestión lo da
+        resumen += $" Punto de venta: el de la app es {_s.PuntoVenta}; Don Gestión informa " +
+                   (puntoVentaDg is int pvDg ? $"{pvDg}." : "ninguno (en producción eso bloquea el lote).");
         if (puntoVenta.Mensaje != null) resumen = puntoVenta.Mensaje + " " + resumen;
 
         return new ResultadoPreparacion(filas, resumen, puntoVenta.Mensaje);
