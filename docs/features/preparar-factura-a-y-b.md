@@ -61,6 +61,7 @@ Por el camino real (la persona, **ola 4**, sólo homologación): emitir una Fact
 - **Después del cambio**: `dotnet build` sin advertencias y `dotnet test` **171/171** (criterio 7).
 - El XML de `FECAESolicitar` se movió a `ArmarFecaeSolicitar` **sin cambios**: el texto, comparado línea por línea con `main`, es idéntico; sólo el bloque `Auth` llega armado desde afuera (`Auth(token, sign)`, igual que antes).
 - Sin pruebas automáticas (se ven en la ola 4): el botón de ambiente de la pantalla principal, el cartel del punto de venta en producción y la columna Estado "Bloqueada: punto de venta".
+- **Ola 4, primera parte** (2026-12-08, la persona, homologación): emitió Factura A y Factura B sin problemas; el botón "Cambiar a producción…" (escribiendo `PRODUCCION`) y "Volver a homologación" funcionaron. Faltan: qué punto de venta informa Don Gestión (línea del registro) y la revisión del PDF y el QR.
 
 ## Próximo paso
 
