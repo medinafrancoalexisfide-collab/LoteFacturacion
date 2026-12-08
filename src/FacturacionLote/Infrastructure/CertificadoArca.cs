@@ -156,6 +156,71 @@ public sealed class CertificadoArca
         }
     }
 
+    /// <summary>Tamaño máximo de un archivo de certificado que se revisa al buscar en Descargas (uno real pesa ~2 KB).</summary>
+    public const int TamanoMaximoCertificado = 64 * 1024;
+
+    /// <summary>
+    /// Busca en una carpeta (en la app: Descargas) el certificado que corresponde al pedido pendiente y al CUIT.
+    /// Devuelve la ruta del más nuevo, o null. Sólo lee: no importa ni modifica nada.
+    /// </summary>
+    public string? BuscarEnCarpeta(string carpeta, long cuitEsperado)
+    {
+        if (!HayPedidoPendiente || !Directory.Exists(carpeta)) return null;
+
+        var clavePublica = ClavePublicaPendiente();
+        var cuitTexto = cuitEsperado.ToString(CultureInfo.InvariantCulture);
+
+        var candidatos = new DirectoryInfo(carpeta).EnumerateFiles()
+            .Where(f => ExtensionesCertificado.Contains(f.Extension) && f.Length <= TamanoMaximoCertificado)
+            .OrderByDescending(f => f.LastWriteTimeUtc);
+
+        foreach (var archivo in candidatos)
+        {
+            try
+            {
+                using var cert = LeerCertificado(File.ReadAllBytes(archivo.FullName));
+                var cuit = CuitDelSujeto(cert);
+                if (cuit != null && cuit != cuitTexto) continue;
+                using var publica = cert.GetRSAPublicKey();
+                if (publica != null && publica.ExportSubjectPublicKeyInfo().AsSpan().SequenceEqual(clavePublica))
+                    return archivo.FullName;
+            }
+            catch (Exception ex) when (ex is InvalidOperationException or IOException or UnauthorizedAccessException or CryptographicException)
+            {
+                // Archivo dañado, en uso o sin permiso: no es el que buscamos, se sigue con el próximo
+            }
+        }
+        return null;
+    }
+
+    private static readonly HashSet<string> ExtensionesCertificado = new(StringComparer.OrdinalIgnoreCase) { ".crt", ".cer", ".pem" };
+
+    // Páginas de ARCA para el navegador (no son servicios que llame la app). A confirmar en el camino real (criterio 10).
+    private const string PaginaHomologacion = "https://wsass-homo.afip.gob.ar/wsass/portal/main.aspx";
+    private const string PaginaProduccion = "https://auth.afip.gob.ar/contribuyente_/login.xhtml";
+
+    /// <summary>Página de ARCA que abre el asistente: WSASS en homologación, ingreso con clave fiscal en producción.</summary>
+    public static string PaginaArca(bool produccion) => produccion ? PaginaProduccion : PaginaHomologacion;
+
+    /// <summary>Paso en el que arranca el asistente: 1 (crear pedido) o 3 (importar), si ya hay un pedido esperando.</summary>
+    public static int PasoInicialAsistente(bool hayPedidoPendiente) => hayPedidoPendiente ? 3 : 1;
+
+    /// <summary>La clave pública (SubjectPublicKeyInfo) del pedido pendiente. La privada se descifra y se borra enseguida.</summary>
+    private byte[] ClavePublicaPendiente()
+    {
+        var clave = Secretos.DesprotegerBytes(File.ReadAllBytes(RutaPendiente));
+        try
+        {
+            using var rsa = RSA.Create();
+            rsa.ImportPkcs8PrivateKey(clave, out _);
+            return rsa.ExportSubjectPublicKeyInfo();
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(clave);
+        }
+    }
+
     /// <summary>Texto y nivel del aviso de vencimiento.</summary>
     public static EstadoCertificado Estado(DateOnly? vence, DateOnly hoy)
     {

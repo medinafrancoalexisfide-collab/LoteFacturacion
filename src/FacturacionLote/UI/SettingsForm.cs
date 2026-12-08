@@ -101,14 +101,12 @@ public sealed class SettingsForm : Form
         var filaCertApp = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
         _lblCertApp.AutoSize = true;
         _lblCertApp.Margin = new Padding(0, 6, 8, 0);
-        var btnCrearPedido = new Button { Text = "Crear pedido…", AutoSize = true };
-        var btnImportar = new Button { Text = "Importar certificado de ARCA…", AutoSize = true };
+        var btnAsistente = new Button { Text = "Configurar certificado de ARCA…", AutoSize = true };
         _btnProbar.Text = "Probar conexión con ARCA";
         _btnProbar.AutoSize = true;
-        btnCrearPedido.Click += OnCrearPedido;
-        btnImportar.Click += OnImportarCertificado;
+        btnAsistente.Click += OnAsistenteCertificado;
         _btnProbar.Click += OnProbarConexion;
-        filaCertApp.Controls.AddRange(new Control[] { _lblCertApp, btnCrearPedido, btnImportar, _btnProbar });
+        filaCertApp.Controls.AddRange(new Control[] { _lblCertApp, btnAsistente, _btnProbar });
         Agregar(tabla, $"Certificado desde la app ({_actual.Ambiente.ToLowerInvariant()})", filaCertApp);
 
         _condIva.DataSource = Catalogos.CondicionesIva;
@@ -252,78 +250,16 @@ public sealed class SettingsForm : Form
             : estado.Nivel == NivelAviso.PorVencer ? Color.DarkOrange : Color.Firebrick;
     }
 
-    private void OnCrearPedido(object? sender, EventArgs e)
+    /// <summary>Abre el asistente de 3 pasos (crear pedido, presentarlo en ARCA, importar y probar).</summary>
+    private void OnAsistenteCertificado(object? sender, EventArgs e)
     {
-        var cuit = Cuit.Validar(_cuit.Text);
-        if (cuit == null) { Aviso("Primero cargá un CUIT del emisor válido."); return; }
+        var ajustes = AjustesEnPantalla();
+        if (ajustes.CuitEmisor <= 0) { Aviso("Primero cargá un CUIT del emisor válido."); return; }
         if (string.IsNullOrWhiteSpace(_razon.Text)) { Aviso("Primero cargá la razón social del emisor."); return; }
 
-        var certificado = CertificadoDelAmbiente;
-        if (certificado.HayPedidoPendiente && MessageBox.Show(this,
-                "Ya hay un pedido creado que espera el certificado de ARCA. Si creás otro, el anterior deja de servir.\n\n¿Crear uno nuevo?",
-                "Crear pedido de certificado", MessageBoxButtons.YesNo, MessageBoxIcon.Question, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
-            return;
-
-        using var dlg = new SaveFileDialog
-        {
-            Title = "Guardar el pedido para subir a ARCA",
-            Filter = "Pedido de certificado (*.csr)|*.csr",
-            FileName = $"pedido-certificado-{_actual.Ambiente.ToLowerInvariant()}.csr",
-            InitialDirectory = Environment.GetFolderPath(Environment.SpecialFolder.MyDocuments)
-        };
-        if (dlg.ShowDialog(this) != DialogResult.OK) return;
-
-        try
-        {
-            var csr = certificado.CrearPedido(long.Parse(cuit, CultureInfo.InvariantCulture), _razon.Text, "facturacionlote");
-            File.WriteAllText(dlg.FileName, csr);
-            ActualizarEstadoCertificado();
-            MessageBox.Show(this, $"Pedido guardado en:\n{dlg.FileName}\n\n" + PasosEnArca(), "Pedido de certificado creado",
-                MessageBoxButtons.OK, MessageBoxIcon.Information);
-        }
-        catch (Exception ex)
-        {
-            Aviso($"No se pudo crear el pedido: {ex.Message}");
-        }
-    }
-
-    // El pedido (CSR) no es secreto: es lo que se sube en ARCA. La clave queda cifrada en esta PC.
-    private string PasosEnArca() => _actual.UsarProduccion
-        ? "Próximos pasos en ARCA (con clave fiscal del emisor):\n" +
-          "1. \"Administración de Certificados Digitales\": agregá un alias, subí este pedido y descargá el certificado.\n" +
-          "2. \"Administrador de Relaciones de Clave Fiscal\": nueva relación con el servicio de facturación electrónica (wsfe) para ese alias.\n" +
-          "3. Volvé acá y usá \"Importar certificado de ARCA…\"."
-        : "Próximos pasos en ARCA (homologación, con clave fiscal):\n" +
-          "1. Servicio \"WSASS - Autogestión Certificados Homologación\": nuevo certificado, pegando el contenido de este pedido.\n" +
-          "2. En el mismo servicio: autorización del certificado al servicio wsfe.\n" +
-          "3. Descargá el certificado, volvé acá y usá \"Importar certificado de ARCA…\".";
-
-    private void OnImportarCertificado(object? sender, EventArgs e)
-    {
-        var cuit = Cuit.Validar(_cuit.Text);
-        if (cuit == null) { Aviso("Primero cargá un CUIT del emisor válido."); return; }
-
-        using var dlg = new OpenFileDialog
-        {
-            Title = "Elegí el certificado que descargaste de ARCA",
-            Filter = "Certificado de ARCA (*.crt;*.cer;*.pem)|*.crt;*.cer;*.pem|Todos|*.*"
-        };
-        if (dlg.ShowDialog(this) != DialogResult.OK) return;
-
-        try
-        {
-            CertificadoDelAmbiente.Importar(File.ReadAllBytes(dlg.FileName), long.Parse(cuit, CultureInfo.InvariantCulture));
-            ActualizarEstadoCertificado();
-            MessageBox.Show(this,
-                $"Certificado importado para {_actual.Ambiente}. {_lblCertApp.Text}.\n\n" +
-                "Desde ahora se usa este certificado (el .pfx de arriba queda como respaldo). " +
-                "Podés comprobarlo con \"Probar conexión con ARCA\".",
-                "Certificado importado", MessageBoxButtons.OK, MessageBoxIcon.Information);
-        }
-        catch (Exception ex)
-        {
-            Aviso(ex.Message);
-        }
+        using (var asistente = new AsistenteCertificadoForm(ajustes, _razon.Text.Trim()))
+            asistente.ShowDialog(this);
+        ActualizarEstadoCertificado();
     }
 
     /// <summary>Hace el login en ARCA y consulta el último comprobante autorizado. Solo consulta: no emite nada.</summary>
@@ -333,20 +269,14 @@ public sealed class SettingsForm : Form
         if (ajustes.CuitEmisor <= 0 || ajustes.PuntoVenta <= 0)
         { Aviso("Primero cargá un CUIT del emisor válido y el punto de venta."); return; }
 
-        if (_actual.UsarProduccion && MessageBox.Show(this,
-                "Esto consulta ARCA en PRODUCCIÓN (no emite ningún comprobante). ¿Continuar?",
-                "Probar conexión", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes)
-            return;
+        if (!ConexionArca.Confirmar(this, ajustes)) return;
 
-        var tipo = ajustes.EmisorResponsableInscripto ? TiposComprobante.FacturaA : TiposComprobante.FacturaC;
         _btnProbar.Enabled = false;
         UseWaitCursor = true;
         try
         {
-            var ultimo = await new ArcaClient(ajustes).UltimoAutorizadoAsync(ajustes.PuntoVenta, tipo);
-            MessageBox.Show(this,
-                $"Conexión correcta con ARCA ({_actual.Ambiente}).\n\n" +
-                $"Último comprobante autorizado de Factura {TiposComprobante.LetraDeCodigo(tipo)} en el punto de venta {ajustes.PuntoVenta}: {ultimo}.",
+            var detalle = await ConexionArca.ProbarAsync(ajustes);
+            MessageBox.Show(this, $"Conexión correcta con ARCA ({_actual.Ambiente}).\n\n{detalle}",
                 "Probar conexión", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex)

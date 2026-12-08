@@ -21,6 +21,14 @@ public static class AppPaths
 
     /// <summary>Certificado de ARCA creado desde la app: uno por ambiente, para que homologación nunca toque producción.</summary>
     public static string CertificadosDir(string ambiente) => Path.Combine(DatosDir, "certificados", ambiente);
+
+    /// <summary>Copia del pedido de certificado (CSR) para subir en ARCA. No es secreto: la clave queda cifrada aparte.</summary>
+    public static string PedidoCertificadoPath(string ambiente) =>
+        Path.Combine(DocumentosDir, $"pedido-certificado-{ambiente.ToLowerInvariant()}.csr");
+
+    /// <summary>Carpeta Descargas del usuario, donde el navegador deja el certificado que baja de ARCA.</summary>
+    public static string DescargasDir => Path.Combine(
+        Environment.GetFolderPath(Environment.SpecialFolder.UserProfile), "Downloads");
 }
 
 /// <summary>Cifra y descifra textos con DPAPI de Windows.

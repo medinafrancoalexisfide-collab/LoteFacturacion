@@ -1,6 +1,6 @@
 # Crear, importar y renovar el certificado de ARCA desde la app, con aviso de vencimiento
 
-Hito: **implementado** (criterios 1 a 9 con evidencia; falta el criterio 10, por el camino real, para *verificado*)
+Hito: **implementado** (criterios 1 a 9 y 11 a 15 con evidencia). Para *verificado* falta el criterio 10, por el camino real, con el asistente.
 
 Ola 2 del [plan](../estado.md). Pendiente: [PENDIENTES.md](../../PENDIENTES.md) → "Guiar la creación del certificado y la clave dentro de la app".
 
@@ -45,6 +45,36 @@ Por el camino real (lo hace la persona, **sólo homologación**):
 
 10. Crear el pedido en la app, subirlo en el servicio de certificados de homologación de ARCA (WSASS), importar el `.crt` y apretar **"Probar conexión con ARCA"**. La app hace el login (WSAA) y consulta el último comprobante autorizado del punto de venta. Es una consulta: no emite nada. Muestra el número sin error.
 
+## Ampliación "en pocos clics" (criterios 11 a 15)
+
+Pedido de la persona (2026-12-04): que el cliente sienta que lo hace con simples clics. Los pasos en la web de ARCA siguen siendo manuales, porque piden la clave fiscal. **No se automatiza la web de ARCA**: habría que guardar la clave fiscal, se rompe cuando ARCA cambia su página y puede ir contra sus condiciones de uso. Lo que sí hace la app es guiar y ahorrar todo lo demás.
+
+**Cómo se ve:** en Configuración, los tres botones sueltos se reemplazan por uno solo, **"Configurar certificado de ARCA…"**, que abre un asistente de 3 pasos con "Siguiente" y "Atrás":
+
+1. **Crear el pedido.** Muestra el CUIT y la razón social. Con un clic genera la clave y el pedido, guarda el `.csr` en Documentos y **copia el texto del pedido al portapapeles**.
+2. **Ir a ARCA.** El botón **"Abrir ARCA"** abre la página correcta del ambiente en el navegador. Debajo, los pasos cortos: "entrá con tu clave fiscal, pegá el pedido (Ctrl+V), descargá el certificado".
+3. **Importar.** Al entrar a este paso, la app **busca sola en Descargas** un certificado que corresponda al pedido. Si lo encuentra, muestra "Encontré el certificado descargado el dd/mm. ¿Lo uso?". Si no lo encuentra, se elige el archivo a mano. Después de importar, **prueba la conexión sola** y muestra "Listo, ya podés facturar" o el error en palabras simples.
+
+Si se cierra el asistente a mitad de camino, el pedido queda pendiente. Al volver a abrirlo, arranca en el paso 3.
+
+Criterios (pruebas automáticas, sin red y sin tocar la carpeta Descargas real):
+
+11. **Buscar en Descargas**: entre varios archivos de una carpeta, encuentra el certificado que corresponde al pedido pendiente (PEM o DER) y devuelve el más nuevo si hay más de uno. Ignora los certificados de otra clave o de otro CUIT, los archivos dañados, los de más de 64 KB y las extensiones que no son `.crt`, `.cer` o `.pem`. Si no hay pedido pendiente, no devuelve nada.
+12. **Buscar no importa**: la búsqueda sólo devuelve la ruta. No modifica el certificado en uso ni el pedido pendiente.
+13. **Página de ARCA**: la dirección que abre "Abrir ARCA" es https, de un dominio oficial (`afip.gob.ar` o `arca.gob.ar`) y distinta según el ambiente: homologación abre WSASS y producción abre el ingreso con clave fiscal.
+14. **Paso en el que arranca el asistente**: sin pedido pendiente arranca en el paso 1, y con pedido pendiente en el paso 3. Es una función pura y tiene su prueba.
+15. Las pruebas de los criterios 1 a 9 siguen en verde.
+
+Decisiones de la ampliación:
+
+- **Sin librerías nuevas**: es WinForms, `Clipboard` y `Process.Start` con `UseShellExecute`, que el repo ya usa para abrir carpetas y PDF.
+- **La carpeta Descargas** es `%USERPROFILE%\Downloads`. Si no existe, se elige el archivo a mano.
+- **Nunca se importa sin preguntar**, aunque el certificado coincida.
+- **Las direcciones de la web de ARCA** son constantes en el código, una por ambiente, y **se confirman en el criterio 10**. No pasan por `ArcaEndpoints.Resolver`, porque no son servicios a los que llama la app sino páginas para el navegador.
+- **"Probar conexión" queda también como botón suelto** en Configuración, para revisar más adelante sin entrar al asistente.
+- *(Agregado al implementar)* **"Pegar certificado copiado"** en el paso 3: en WSASS de homologación, ARCA puede mostrar el certificado como texto en lugar de bajarlo como archivo. Pegarlo usa el mismo `Importar` (PEM, criterio 3) y el mismo límite de tamaño. *A confirmar en el criterio 10.*
+- *(Agregado al implementar)* Al apretar "Crear pedido", el asistente guarda el `.csr` sin preguntar dónde (`Documentos\FacturacionLote\pedido-certificado-<ambiente>.csr`) y pasa solo al paso 2: un clic menos.
+
 ## Toca
 
 - **Nuevo:** `Infrastructure/CertificadoArca.cs`. Crear el CSR, guardar y leer la clave y el certificado cifrados, importar el `.crt` y calcular el estado de vencimiento. Sólo usa `System.Security.Cryptography` de .NET: **sin OpenSSL ni librerías nuevas**.
@@ -52,6 +82,7 @@ Por el camino real (lo hace la persona, **sólo homologación**):
 - `Config/AppSettings.cs` (`AppPaths`): carpeta de certificados por ambiente. `EstaCompleta` acepta el certificado guardado o el `.pfx`.
 - `UI/SettingsForm.cs`: botones "Crear pedido de certificado", "Importar certificado de ARCA" y "Probar conexión con ARCA". **Invariante de `AGENTS.md`:** el formulario reconstruye `AppSettings` desde cero, así que todo ajuste nuevo hay que conservarlo en `OnGuardar`.
 - `UI/MainForm.cs`: el aviso de vencimiento junto al cartel de ambiente.
+- *(Ampliación)* **Nuevo:** `UI/AsistenteCertificadoForm.cs`, el asistente de 3 pasos. En `CertificadoArca.cs`: buscar el certificado que corresponde en una carpeta, la dirección de la web de ARCA por ambiente y el paso inicial del asistente. `SettingsForm.cs`: un botón que abre el asistente, en lugar de "Crear pedido…" e "Importar…".
 - `tests/FacturacionLote.Tests/`: pruebas nuevas con una autoridad certificante de prueba en memoria.
 - **No toca:** lógica fiscal, la base, la emisión ni Don Gestión.
 
@@ -77,8 +108,12 @@ Por el camino real (lo hace la persona, **sólo homologación**):
 - Criterio 9, comprobado aparte: después de correr las pruebas no existe `%LocalAppData%\FacturacionLote\certificados` y no quedan carpetas temporales.
 - Interfaz (sin pruebas automáticas, se ve en el criterio 10): en Configuración, la fila "Certificado desde la app" con el estado y los botones "Crear pedido…", "Importar certificado de ARCA…" y "Probar conexión con ARCA"; en la pantalla principal, el aviso de vencimiento junto al cartel de ambiente.
 - Criterio 10 (camino real, homologación): **sin correr**.
+- **Ampliación** (aprobada por la persona el 2026-12-08). Pruebas primero en `CertificadoAsistenteTests`: 9 métodos y 15 casos para los criterios 11 a 14. Contra esqueletos `NotImplementedException` fallaron los 15 y las 127 anteriores siguieron en verde.
+- Después del cambio: `dotnet build` sin advertencias y `dotnet test` **142/142** (criterio 15). Las pruebas no tocaron la carpeta Descargas real, no crearon `%LocalAppData%\FacturacionLote\certificados` y no dejaron temporales.
+- La pantalla del asistente no tiene pruebas automáticas: se ve en el criterio 10.
 
 ## Próximo paso
 
-1. Revisión de seguridad del cambio (`/security-review`).
-2. La persona corre el criterio 10 en homologación: crear el pedido, subirlo en WSASS con su clave fiscal, importar el `.crt` y "Probar conexión con ARCA". Ahí se confirma también el formato del sujeto del CSR.
+1. ~~Revisión de seguridad~~: hecha el 2026-12-04 sobre `608a68d`, sin hallazgos. Se revisó que la clave privada nunca se guarde sin cifrar, que no se pueda importar una clave ajena y que se respeten las reglas de una sola puerta. Se repite sobre la ampliación.
+2. ~~Ampliación~~: implementada. Revisión de seguridad (2026-12-08, sin hallazgos): "Abrir ARCA" usa una dirección fija; la búsqueda en Descargas sólo lee `.crt`, `.cer` o `.pem` de hasta 64 KB y sólo como X.509, y descarta los que no corresponden a la clave; pegar usa el mismo `Importar`; la clave privada del pedido se borra de la memoria. Falta el PR.
+3. La persona corre el criterio 10 en homologación usando el asistente: crear el pedido, subirlo en WSASS con su clave fiscal, importar y ver la conexión correcta. Ahí se confirman también el formato del sujeto del CSR y las direcciones de la web de ARCA.
