@@ -461,8 +461,26 @@ public sealed class MainForm : Form
         {
             _cts?.Dispose();
             _cts = null;
+            // Copia de seguridad SIEMPRE al terminar un lote (también si falló a mitad: puede haber facturas emitidas)
+            await HacerCopiaAutomaticaAsync();
             SetOcupado(false);
             ActualizarResumen();
+        }
+    }
+
+    /// <summary>Copia automática después de cada lote. Si falla, avisa en el registro: el lote ya está hecho y no se toca.</summary>
+    private async Task HacerCopiaAutomaticaAsync()
+    {
+        var carpeta = _s.CarpetaCopiasEfectiva;
+        try
+        {
+            var zip = await Task.Run(() => CopiaSeguridad.Crear(AppPaths.RutasDeLaApp, carpeta, DateTime.Now));
+            Log($"Copia de seguridad guardada: {zip}");
+        }
+        catch (Exception ex)
+        {
+            Registro.Error("copia de seguridad automática", ex);
+            Log($"ATENCIÓN: no se pudo hacer la copia de seguridad ({ex.Message}). Hacela desde Configuración.");
         }
     }
 
