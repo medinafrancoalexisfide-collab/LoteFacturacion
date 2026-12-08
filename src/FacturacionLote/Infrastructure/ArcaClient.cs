@@ -25,15 +25,22 @@ public sealed class ArcaClient
     private const string NsFe = "http://ar.gov.afip.dif.FEV1/";
 
     private readonly AppSettings _s;
+    private readonly HttpClient _http;
+    private readonly string _carpetaTicket;
     private (string Wsaa, string Wsfe)? _urls;
 
     private string? _token;
     private string? _sign;
     private DateTimeOffset _ticketVence;
 
-    public ArcaClient(AppSettings settings)
+    public ArcaClient(AppSettings settings) : this(settings, Http, AppPaths.DatosDir) { }
+
+    /// <summary>Para las pruebas: otra conexión (un ARCA falso) y otra carpeta para el ticket. La lógica es la misma.</summary>
+    public ArcaClient(AppSettings settings, HttpClient http, string carpetaTicket)
     {
         _s = settings;
+        _http = http;
+        _carpetaTicket = carpetaTicket;
     }
 
     // Se calculan al usarlas (no al crear el cliente): si settings.json trae una dirección no permitida,
@@ -48,7 +55,7 @@ public sealed class ArcaClient
     // El ticket (token + sign) se guarda en un archivo para reutilizarlo hasta que venza.
     // ARCA entrega UN solo ticket vigente por CUIT y servicio: no hay que pedir uno nuevo en cada llamada.
     // El archivo se guarda CIFRADO con DPAPI (.dat): quien copie el archivo no puede usar el ticket.
-    private string RutaTicket => Path.Combine(AppPaths.DatosDir, $"ta_{_s.Ambiente}_{_s.CuitEmisor}_wsfe.dat");
+    private string RutaTicket => Path.Combine(_carpetaTicket, $"ta_{_s.Ambiente}_{_s.CuitEmisor}_wsfe.dat");
 
     private bool TryLeerTicketDeArchivo()
     {
@@ -102,7 +109,7 @@ public sealed class ArcaClient
         if (string.IsNullOrEmpty(token) || string.IsNullOrEmpty(sign))
             throw new InvalidOperationException("No se pudo leer token/sign del ticket de acceso.");
 
-        Directory.CreateDirectory(AppPaths.DatosDir);
+        Directory.CreateDirectory(_carpetaTicket);
         File.WriteAllBytes(RutaTicket, Secretos.ProtegerBytes(Encoding.UTF8.GetBytes(ticketXml)));
 
         _token = token;
@@ -311,11 +318,11 @@ public sealed class ArcaClient
         return XmlSeguro.Parsear(body);
     }
 
-    private static async Task<(bool Ok, string Body)> PostSoapAsync(string url, string xml, string soapAction, CancellationToken ct)
+    private async Task<(bool Ok, string Body)> PostSoapAsync(string url, string xml, string soapAction, CancellationToken ct)
     {
         using var content = new StringContent(xml, new UTF8Encoding(false), "text/xml");
         content.Headers.Add("SOAPAction", soapAction);
-        using var resp = await Http.PostAsync(url, content, ct);
+        using var resp = await _http.PostAsync(url, content, ct);
         var body = await resp.Content.ReadAsStringAsync(ct);
         return (resp.IsSuccessStatusCode, body);
     }

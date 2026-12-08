@@ -22,7 +22,16 @@ public sealed class FacturaPdfService
         QuestPDF.Settings.License = LicenseType.Community;
     }
 
-    public FacturaPdfService(AppSettings settings) => _s = settings;
+    public FacturaPdfService(AppSettings settings) : this(settings, null) { }
+
+    /// <param name="carpetaFacturas">Para las pruebas: carpeta base de los PDF (null = Documentos\FacturacionLote\Facturas).</param>
+    public FacturaPdfService(AppSettings settings, string? carpetaFacturas)
+    {
+        _s = settings;
+        _carpetaFacturas = carpetaFacturas;
+    }
+
+    private readonly string? _carpetaFacturas;
 
     /// <summary>Crea el PDF y devuelve la ruta del archivo.</summary>
     public string Generar(FacturaRow f)
@@ -30,7 +39,7 @@ public sealed class FacturaPdfService
         if (string.IsNullOrWhiteSpace(f.Cae))
             throw new InvalidOperationException("No se puede generar el PDF de una factura sin CAE.");
 
-        var carpeta = AppPaths.FacturasDir(f.Ambiente);
+        var carpeta = _carpetaFacturas is null ? AppPaths.FacturasDir(f.Ambiente) : Path.Combine(_carpetaFacturas, f.Ambiente);
         Directory.CreateDirectory(carpeta);
         var letra = TiposComprobante.LetraDeCodigo(f.CbteTipo);
         var codigo = TiposComprobante.CodigoImpreso(f.CbteTipo);
