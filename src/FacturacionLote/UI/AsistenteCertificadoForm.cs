@@ -148,7 +148,7 @@ public sealed class AsistenteCertificadoForm : Form
         ? "En ARCA (con la clave fiscal del emisor):\n" +
           "1. Apretá \"Abrir ARCA\" e ingresá con la clave fiscal.\n" +
           "2. En el buscador de servicios del inicio escribí \"certificados\" y entrá a \"Administración de Certificados Digitales\".\n" +
-          "3. Agregá el alias " + Alias + ", pegá el pedido (Ctrl+V) y descargá el certificado.\n" +
+          "3. Agregá el alias " + Alias + ", subí el archivo del pedido (abajo dice dónde quedó guardado) y descargá el certificado.\n" +
           "4. Volvé al inicio, buscá \"relaciones\" y en \"Administrador de Relaciones de Clave Fiscal\" creá una relación " +
           "con el servicio de facturación electrónica (wsfe) para ese certificado."
         : "En ARCA (homologación, con tu clave fiscal):\n" +
