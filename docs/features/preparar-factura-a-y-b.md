@@ -44,7 +44,7 @@ Por el camino real (la persona, **ola 4**, sólo homologación): emitir una Fact
 ## Decisiones
 
 - **Las condiciones viejas pasan a homologación.** Producción nunca se usó, así que no se pierde nada, y en producción cada cliente se revisa una vez.
-- **Punto de venta:** se bloquea en producción y se avisa en homologación. Si no se puede saber, se bloquea, como con la condición de IVA: un error fiscal es peor que una fila pendiente. *(A confirmar en la ola 4: qué punto de venta devuelve `business-details`. La documentación de la API no lo aclara.)*
+- **Punto de venta:** se bloquea en producción y se avisa en homologación. Si no se puede saber, se bloquea, como con la condición de IVA: un error fiscal es peor que una fila pendiente. *(Visto en la ola 4: `business-details` devuelve un número. Que sea el del facturador de Don Gestión se confirma mirando el número de una factura hecha en Don Gestión, que empieza con el punto de venta.)*
 - **Cambio de ambiente (cambia la regla 2 de la constitución, con el OK de la persona).**
   - Hoy dice que producción se activa editando `settings.json`. Pasa a decir que se activa **desde la pantalla principal escribiendo `PRODUCCION`**, o editando `settings.json`.
   - Se mantiene el resto: arranca en homologación hasta que alguien lo cambie, el cartel rojo, la confirmación `PRODUCCION` en cada lote y el certificado por ambiente.
@@ -61,7 +61,7 @@ Por el camino real (la persona, **ola 4**, sólo homologación): emitir una Fact
 - **Después del cambio**: `dotnet build` sin advertencias y `dotnet test` **171/171** (criterio 7).
 - El XML de `FECAESolicitar` se movió a `ArmarFecaeSolicitar` **sin cambios**: el texto, comparado línea por línea con `main`, es idéntico; sólo el bloque `Auth` llega armado desde afuera (`Auth(token, sign)`, igual que antes).
 - Sin pruebas automáticas (se ven en la ola 4): el botón de ambiente de la pantalla principal, el cartel del punto de venta en producción y la columna Estado "Bloqueada: punto de venta".
-- **Ola 4, primera parte** (2026-12-08, la persona, homologación): emitió Factura A y Factura B sin problemas; el botón "Cambiar a producción…" (escribiendo `PRODUCCION`) y "Volver a homologación" funcionaron. Faltan: qué punto de venta informa Don Gestión (línea del registro) y la revisión del PDF y el QR.
+- **Ola 4, primera parte** (2026-12-08, la persona, homologación): emitió Factura A y Factura B sin problemas; el botón "Cambiar a producción…" (escribiendo `PRODUCCION`) y "Volver a homologación" funcionaron. Don Gestión **sí informa** `punto_venta` en `business-details` (un número distinto del de la app), así que el control funciona con la API real. El QR lleva a la página de verificación de ARCA, que da error con comprobantes de homologación (consulta la base de producción): la validez se confirma con la primera factura real. Falta confirmar el detalle del PDF (neto, IVA 21 %, total).
 
 ## Próximo paso
 
