@@ -19,6 +19,15 @@ public static class AppPaths
 
     public static string FacturasDir(string ambiente) => Path.Combine(DocumentosDir, "Facturas", ambiente);
 
+    /// <summary>Carpeta con los PDF de los dos ambientes (lo que entra en la copia de seguridad).</summary>
+    public static string FacturasRaiz => Path.Combine(DocumentosDir, "Facturas");
+
+    /// <summary>Carpeta de copias si no se eligió otra en Configuración.</summary>
+    public static string CopiasDirPorDefecto => Path.Combine(DocumentosDir, "Copias");
+
+    /// <summary>Lo que entra en la copia de seguridad.</summary>
+    public static Infrastructure.RutasDatos RutasDeLaApp => new(DbPath, SettingsPath, FacturasRaiz);
+
     /// <summary>Certificado de ARCA creado desde la app: uno por ambiente, para que homologación nunca toque producción.</summary>
     public static string CertificadosDir(string ambiente) => Path.Combine(DatosDir, "certificados", ambiente);
 
@@ -105,6 +114,13 @@ public sealed class AppSettings
     public string IngresosBrutos { get; set; } = "";
     public string InicioActividades { get; set; } = "";
     public string DescripcionServicio { get; set; } = "Servicio mensual";
+
+    // ---- Copias de seguridad ----
+    /// <summary>Carpeta de las copias (vacío = Documentos\FacturacionLote\Copias). Conviene una de Google Drive u OneDrive.</summary>
+    public string CarpetaCopias { get; set; } = "";
+
+    [JsonIgnore] public string CarpetaCopiasEfectiva =>
+        string.IsNullOrWhiteSpace(CarpetaCopias) ? AppPaths.CopiasDirPorDefecto : CarpetaCopias;
 
     // ---- E-mail (SMTP) ----
     public string SmtpHost { get; set; } = "smtp.gmail.com";

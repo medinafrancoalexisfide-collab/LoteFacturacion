@@ -23,6 +23,7 @@ public sealed class SettingsForm : Form
     private readonly ComboBox _condIva = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly Label _lblCertApp = new();
     private readonly Button _btnProbar = new();
+    private readonly TextBox _carpetaCopias = new();
 
     private readonly TextBox _razon = new();
     private readonly TextBox _domicilio = new();
@@ -139,6 +140,30 @@ public sealed class SettingsForm : Form
         Agregar(tabla, "Contraseña de aplicación", _smtpPass);
         Agregar(tabla, "E-mail de prueba", _emailPrueba);
 
+        Titulo(tabla, "Copias de seguridad (se hacen solas después de cada lote)");
+        var filaCopias = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, AutoSize = true, Margin = Padding.Empty };
+        filaCopias.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        filaCopias.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _carpetaCopias.Dock = DockStyle.Fill;
+        _carpetaCopias.PlaceholderText = AppPaths.CopiasDirPorDefecto;
+        var btnCarpeta = new Button { Text = "Elegir…", AutoSize = true };
+        btnCarpeta.Click += (_, _) =>
+        {
+            using var dlg = new FolderBrowserDialog { Description = "Elegí la carpeta de las copias (mejor una de Google Drive u OneDrive)" };
+            if (dlg.ShowDialog(this) == DialogResult.OK) _carpetaCopias.Text = dlg.SelectedPath;
+        };
+        filaCopias.Controls.Add(_carpetaCopias, 0, 0);
+        filaCopias.Controls.Add(btnCarpeta, 1, 0);
+        Agregar(tabla, "Carpeta de copias", filaCopias);
+
+        var filaBotonesCopia = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, WrapContents = true };
+        var btnCopiar = new Button { Text = "Hacer copia ahora", AutoSize = true };
+        var btnRestaurar = new Button { Text = "Restaurar copia…", AutoSize = true };
+        btnCopiar.Click += OnHacerCopia;
+        btnRestaurar.Click += OnRestaurarCopia;
+        filaBotonesCopia.Controls.AddRange(new Control[] { btnCopiar, btnRestaurar });
+        Agregar(tabla, "", filaBotonesCopia);
+
         var botones = new FlowLayoutPanel
         {
             Dock = DockStyle.Fill,
@@ -219,6 +244,7 @@ public sealed class SettingsForm : Form
         _smtpUsuario.Text = _actual.SmtpUsuario;
         _smtpPass.Text = _actual.SmtpPassword;
         _emailPrueba.Text = _actual.EmailPruebaDestino;
+        _carpetaCopias.Text = _actual.CarpetaCopias;
 
         ActualizarEstadoCertificado();
     }
@@ -347,11 +373,75 @@ public sealed class SettingsForm : Form
             SmtpUsuario = _smtpUsuario.Text.Trim(),
             SmtpPassword = _smtpPass.Text,
             EmailPruebaDestino = _emailPrueba.Text.Trim(),
-            EmailEnviarAClientes = _actual.EmailEnviarAClientes   // solo se cambia a mano en settings.json
+            EmailEnviarAClientes = _actual.EmailEnviarAClientes,   // solo se cambia a mano en settings.json
+            CarpetaCopias = _carpetaCopias.Text.Trim()
         };
 
         DialogResult = DialogResult.OK;
         Close();
+    }
+
+    // ------------------------------------------------------------------
+    //  Copias de seguridad
+    // ------------------------------------------------------------------
+
+    /// <summary>La carpeta escrita en pantalla (aunque todavía no se haya guardado); vacía = la de por defecto.</summary>
+    private string CarpetaCopiasEnPantalla =>
+        string.IsNullOrWhiteSpace(_carpetaCopias.Text) ? AppPaths.CopiasDirPorDefecto : _carpetaCopias.Text.Trim();
+
+    private void OnHacerCopia(object? sender, EventArgs e)
+    {
+        try
+        {
+            var zip = CopiaSeguridad.Crear(AppPaths.RutasDeLaApp, CarpetaCopiasEnPantalla, DateTime.Now);
+            MessageBox.Show(this, $"Copia guardada en:\n{zip}", "Copia de seguridad", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            Registro.Error("hacer copia de seguridad", ex);
+            Aviso($"No se pudo hacer la copia: {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// Reemplaza los datos por los de una copia. Antes guarda el estado actual. Después reinicia la app SIN guardar
+    /// este formulario: si se guardara, pisaría la configuración recién restaurada.
+    /// </summary>
+    private void OnRestaurarCopia(object? sender, EventArgs e)
+    {
+        using var dlg = new OpenFileDialog
+        {
+            Title = "Elegí la copia de seguridad",
+            Filter = "Copia de seguridad (*.zip)|*.zip",
+            InitialDirectory = Directory.Exists(CarpetaCopiasEnPantalla) ? CarpetaCopiasEnPantalla : ""
+        };
+        if (dlg.ShowDialog(this) != DialogResult.OK) return;
+
+        if (!ConfirmacionEscrita.Pedir(this, "Restaurar copia de seguridad",
+                $"Se van a reemplazar el historial de facturas, la configuración y los PDF por los de:\n{Path.GetFileName(dlg.FileName)}\n\n" +
+                "Antes se guarda una copia del estado actual (\"antes-de-restaurar-…\"), por si hay que volver atrás. " +
+                "Después la aplicación se reinicia.",
+                "RESTAURAR"))
+            return;
+
+        try
+        {
+            CopiaSeguridad.Restaurar(dlg.FileName, AppPaths.RutasDeLaApp, CarpetaCopiasEnPantalla, DateTime.Now);
+        }
+        catch (Exception ex)
+        {
+            Registro.Error("restaurar copia de seguridad", ex);
+            Aviso(ex.Message);
+            return;
+        }
+
+        MessageBox.Show(this,
+            "Copia restaurada. La aplicación se va a reiniciar.\n\n" +
+            "Si la copia viene de otra PC, volvé a escribir las contraseñas en Configuración y creá el certificado con el asistente " +
+            "(por seguridad, no viajan entre PCs).",
+            "Restaurar copia", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        Application.Restart();
+        Environment.Exit(0);
     }
 
     private void Aviso(string mensaje) =>
