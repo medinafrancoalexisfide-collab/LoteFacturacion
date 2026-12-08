@@ -15,6 +15,11 @@ public sealed partial class BillingService
     public async Task<ResumenLote> EmitirLoteAsync(IReadOnlyList<FilaLote> filas, DateOnly emision,
         IProgress<string> log, CancellationToken cancelacion)
     {
+        // En producción, sólo si al preparar el lote se confirmó que el punto de venta no es el de Don Gestión.
+        if (!ControlPuntoVenta.PuedeEmitir(_s.UsarProduccion, _controlPuntoVenta))
+            throw new InvalidOperationException(_controlPuntoVenta?.Mensaje
+                ?? "Antes de emitir en producción hay que cargar la lista, para controlar el punto de venta de Don Gestión.");
+
         // Antes de emitir nada, se aclaran los comprobantes que hayan quedado en estado incierto antes.
         await ReconciliarEnviandoAsync(log);
         if (_db.ListarEnviando(_s.Ambiente).Count > 0)
@@ -101,7 +106,7 @@ public sealed partial class BillingService
                 {
                     _db.MarcarAutorizada(id.Value, resultado.Cae!, resultado.CaeVto);
                     // ARCA aceptó la factura con esta condición de IVA: queda confirmada para los próximos meses
-                    _db.GuardarCondIva(fila.ClienteId, fila.CondIva);
+                    _db.GuardarCondIva(_s.Ambiente, fila.ClienteId, fila.CondIva);
                     emitidas++;
                     fila.Estado = $"Autorizada ({fila.TipoFactura} {_s.PuntoVenta:D5}-{numero:D8})";
                     log.Report($"  {fila.Cliente}: autorizada (Factura {fila.TipoFactura}), CAE {resultado.Cae}.");

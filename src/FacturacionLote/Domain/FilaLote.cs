@@ -108,4 +108,5 @@ public sealed class FilaLote : INotifyPropertyChanged
 }
 
 /// <summary>Resultado de armar la lista previa: las filas y un resumen para el registro.</summary>
-public sealed record ResultadoPreparacion(List<FilaLote> Filas, string Resumen);
+/// <param name="AvisoPuntoVenta">Mensaje del control del punto de venta (bloqueo o aviso), o null si está todo bien.</param>
+public sealed record ResultadoPreparacion(List<FilaLote> Filas, string Resumen, string? AvisoPuntoVenta = null);

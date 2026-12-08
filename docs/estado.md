@@ -19,7 +19,7 @@ Una ola por vez; aceptar una habilita la siguiente. Sólo la próxima se detalla
 |---|---|---|
 | 1 | [Traer de Don Gestión todos los clientes y ventas, sin faltantes](features/traer-todos-los-clientes-y-ventas.md) | **integrada** (PR #11) |
 | 2 | [Crear, importar y renovar el certificado de ARCA desde la app, con aviso de vencimiento](features/crear-y-renovar-el-certificado-desde-la-app.md) | verificada (PR #16, espera merge) |
-| 3 | Preparar la Factura A/B: condición de IVA separada por ambiente, bloqueo si el punto de venta es el de Don Gestión, pruebas del flujo de emisión | pendiente (toca lógica fiscal: pide OK) |
+| 3 | [Preparar la Factura A/B](features/preparar-factura-a-y-b.md): condición de IVA separada por ambiente, bloqueo si el punto de venta es el de Don Gestión, pruebas del flujo de emisión | implementada; falta probar en homologación (ola 4) |
 | 4 | Emitir Factura A y B en homologación de punta a punta, con el ajuste de centavos | pendiente (necesita olas 2 y 3) |
 | — | Piloto en producción | sólo con el ok explícito del responsable del cliente |
 | 5+ | Notas de crédito; e-mail real a clientes; aviso por WhatsApp semimanual | después del piloto |

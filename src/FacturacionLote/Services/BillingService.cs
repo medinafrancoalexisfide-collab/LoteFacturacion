@@ -12,6 +12,9 @@ public sealed partial class BillingService
     private readonly Database _db;
     private readonly FacturaPdfService _pdf;
 
+    /// <summary>Resultado del control del punto de venta de la última preparación del lote (null = todavía no se preparó).</summary>
+    private ResultadoPuntoVenta? _controlPuntoVenta;
+
     public BillingService(AppSettings settings, DonGestionClient dg, ArcaClient arca, Database db, FacturaPdfService pdf)
     {
         _s = settings;
@@ -41,6 +44,10 @@ public sealed partial class BillingService
 
         var clientes = await _dg.ListarClientesAsync(ct);
         var ventas = await _dg.ListarVentasAsync(desde, hasta, ct);
+
+        // El punto de venta de la app no puede ser el del facturador de Don Gestión (se cruzaría la numeración)
+        var puntoVenta = ControlPuntoVenta.Evaluar(_s.UsarProduccion, _s.PuntoVenta, await _dg.PuntoVentaAsync(ct));
+        _controlPuntoVenta = puntoVenta;
 
         // Solo ventas finales (se excluyen borradores, cotizaciones, devoluciones).
         var ventasFinales = ventas
@@ -79,7 +86,7 @@ public sealed partial class BillingService
 
         // Lo que ya sabemos de la base local
         var yaFacturadas = _db.ActivasDelPeriodo(_s.Ambiente, desde);
-        var condiciones = _db.CondicionesIva();
+        var condiciones = _db.CondicionesIva(_s.Ambiente);
         var selecciones = _db.Selecciones();
 
         var esInscripto = _s.EmisorResponsableInscripto;
@@ -147,6 +154,10 @@ public sealed partial class BillingService
                     ? $"Ya facturada ({previa.Comprobante})"
                     : $"Pendiente de verificar en ARCA ({previa.Comprobante})";
             }
+            else if (puntoVenta.Bloquea)
+            {
+                estado = "Bloqueada: punto de venta (ver aviso)";
+            }
             else if (cuit.Length == 0)
             {
                 estado = "Sin CUIT válido";
@@ -211,7 +222,9 @@ public sealed partial class BillingService
                        $"con default_cuit: {clientes.Count(c => !string.IsNullOrWhiteSpace(c.DefaultCuit))}.";
         }
 
-        return new ResultadoPreparacion(filas, resumen);
+        if (puntoVenta.Mensaje != null) resumen = puntoVenta.Mensaje + " " + resumen;
+
+        return new ResultadoPreparacion(filas, resumen, puntoVenta.Mensaje);
     }
 
     /// <summary>
