@@ -52,7 +52,7 @@ Pedido de la persona (2026-12-04): que el cliente sienta que lo hace con simples
 **Cómo se ve:** en Configuración, los tres botones sueltos se reemplazan por uno solo, **"Configurar certificado de ARCA…"**, que abre un asistente de 3 pasos con "Siguiente" y "Atrás":
 
 1. **Crear el pedido.** Muestra el CUIT y la razón social. Con un clic genera la clave y el pedido, guarda el `.csr` en Documentos y **copia el texto del pedido al portapapeles**.
-2. **Ir a ARCA.** El botón **"Abrir ARCA"** abre la página correcta del ambiente en el navegador. Debajo, los pasos cortos: "entrá con tu clave fiscal, pegá el pedido (Ctrl+V), descargá el certificado".
+2. **Ir a ARCA.** El botón **"Abrir ARCA"** abre el ingreso con clave fiscal en el navegador. Debajo, los pasos cortos: qué escribir en el buscador de servicios del inicio (WSASS en homologación; Administración de Certificados Digitales en producción), pegar el pedido (Ctrl+V) y descargar el certificado.
 3. **Importar.** Al entrar a este paso, la app **busca sola en Descargas** un certificado que corresponda al pedido. Si lo encuentra, muestra "Encontré el certificado descargado el dd/mm. ¿Lo uso?". Si no lo encuentra, se elige el archivo a mano. Después de importar, **prueba la conexión sola** y muestra "Listo, ya podés facturar" o el error en palabras simples.
 
 Si se cierra el asistente a mitad de camino, el pedido queda pendiente. Al volver a abrirlo, arranca en el paso 3.
@@ -61,7 +61,7 @@ Criterios (pruebas automáticas, sin red y sin tocar la carpeta Descargas real):
 
 11. **Buscar en Descargas**: entre varios archivos de una carpeta, encuentra el certificado que corresponde al pedido pendiente (PEM o DER) y devuelve el más nuevo si hay más de uno. Ignora los certificados de otra clave o de otro CUIT, los archivos dañados, los de más de 64 KB y las extensiones que no son `.crt`, `.cer` o `.pem`. Si no hay pedido pendiente, no devuelve nada.
 12. **Buscar no importa**: la búsqueda sólo devuelve la ruta. No modifica el certificado en uso ni el pedido pendiente.
-13. **Página de ARCA**: la dirección que abre "Abrir ARCA" es https, de un dominio oficial (`afip.gob.ar` o `arca.gob.ar`) y distinta según el ambiente: homologación abre WSASS y producción abre el ingreso con clave fiscal.
+13. **Página de ARCA**: la dirección que abre "Abrir ARCA" es https, de un dominio oficial (`afip.gob.ar` o `arca.gob.ar`) y es el ingreso con clave fiscal, en los dos ambientes. *(Corregido el 2026-12-08: el enlace directo a WSASS pedía el login y después volvía al inicio de ARCA, sin abrir el servicio.)*
 14. **Paso en el que arranca el asistente**: sin pedido pendiente arranca en el paso 1, y con pedido pendiente en el paso 3. Es una función pura y tiene su prueba.
 15. Las pruebas de los criterios 1 a 9 siguen en verde.
 
@@ -111,6 +111,7 @@ Decisiones de la ampliación:
 - **Ampliación** (aprobada por la persona el 2026-12-08). Pruebas primero en `CertificadoAsistenteTests`: 9 métodos y 15 casos para los criterios 11 a 14. Contra esqueletos `NotImplementedException` fallaron los 15 y las 127 anteriores siguieron en verde.
 - Después del cambio: `dotnet build` sin advertencias y `dotnet test` **142/142** (criterio 15). Las pruebas no tocaron la carpeta Descargas real, no crearon `%LocalAppData%\FacturacionLote\certificados` y no dejaron temporales.
 - La pantalla del asistente no tiene pruebas automáticas: se ve en el criterio 10.
+- Criterio 10, primer intento (2026-12-08, la persona): "Abrir ARCA" llevaba a ARCA pero, después de iniciar sesión, volvía al inicio. Se corrigió primero la prueba del criterio 13 (falló), después el código y los pasos del asistente (buscar el servicio desde el inicio): 142/142.
 
 ## Próximo paso
 

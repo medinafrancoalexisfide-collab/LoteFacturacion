@@ -146,13 +146,18 @@ public sealed class AsistenteCertificadoForm : Form
 
     private string PasosEnArca() => _ajustes.UsarProduccion
         ? "En ARCA (con la clave fiscal del emisor):\n" +
-          "1. Entrá a \"Administración de Certificados Digitales\", agregá el alias " + Alias + ", pegá el pedido y descargá el certificado.\n" +
-          "2. En \"Administrador de Relaciones de Clave Fiscal\", creá una relación con el servicio de facturación electrónica (wsfe) para ese certificado."
+          "1. Apretá \"Abrir ARCA\" e ingresá con la clave fiscal.\n" +
+          "2. En el buscador de servicios del inicio escribí \"certificados\" y entrá a \"Administración de Certificados Digitales\".\n" +
+          "3. Agregá el alias " + Alias + ", pegá el pedido (Ctrl+V) y descargá el certificado.\n" +
+          "4. Volvé al inicio, buscá \"relaciones\" y en \"Administrador de Relaciones de Clave Fiscal\" creá una relación " +
+          "con el servicio de facturación electrónica (wsfe) para ese certificado."
         : "En ARCA (homologación, con tu clave fiscal):\n" +
-          "1. Se abre WSASS, el servicio de certificados de homologación.\n" +
-          "2. \"Nuevo certificado\": poné el nombre " + Alias + " y pegá el pedido.\n" +
-          "3. \"Crear autorización a servicio\": elegí ese certificado y el servicio wsfe.\n" +
-          "4. Descargá el certificado, o copiá el texto que muestra ARCA (empieza con -----BEGIN CERTIFICATE-----).";
+          "1. Apretá \"Abrir ARCA\" e ingresá con tu clave fiscal.\n" +
+          "2. En el buscador de servicios del inicio escribí \"WSASS\" y entrá a \"WSASS - Autogestión Certificados Homologación\". " +
+          "Si no aparece, agregalo una vez desde \"Administrador de Relaciones de Clave Fiscal\".\n" +
+          "3. \"Nuevo certificado\": poné el nombre " + Alias + " y pegá el pedido (Ctrl+V).\n" +
+          "4. \"Crear autorización a servicio\": elegí ese certificado y el servicio wsfe.\n" +
+          "5. Descargá el certificado, o copiá el texto que muestra ARCA (empieza con -----BEGIN CERTIFICATE-----).";
 
     private bool CopiarPedido()
     {

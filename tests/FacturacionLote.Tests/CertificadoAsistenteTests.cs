@@ -156,11 +156,13 @@ public sealed class CertificadoAsistenteTests : IDisposable
                  || uri.Host.EndsWith(".arca.gob.ar", StringComparison.OrdinalIgnoreCase), uri.Host);
     }
 
+    // ARCA no respeta el enlace directo a un servicio: después del login vuelve al inicio (visto en la prueba real,
+    // 2026-12-08). Por eso los dos ambientes abren el ingreso con clave fiscal, y el servicio se busca desde el inicio.
     [Fact]
-    public void PaginaArca_HomologacionAbreWsassYProduccionOtraPagina()
+    public void PaginaArca_AbreElIngresoConClaveFiscalEnLosDosAmbientes()
     {
-        Assert.Contains("wsass", CertificadoArca.PaginaArca(false), StringComparison.OrdinalIgnoreCase);
-        Assert.DoesNotContain("wsass", CertificadoArca.PaginaArca(true), StringComparison.OrdinalIgnoreCase);
+        Assert.Equal(CertificadoArca.PaginaArca(false), CertificadoArca.PaginaArca(true));
+        Assert.Contains("login", CertificadoArca.PaginaArca(false), StringComparison.OrdinalIgnoreCase);
     }
 
     // Criterio 14: sin pedido arranca en el paso 1; con pedido pendiente, en el 3 (importar).
